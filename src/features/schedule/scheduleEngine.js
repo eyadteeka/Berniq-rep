@@ -96,19 +96,22 @@ export function generateSchedule({ year, month, units }) {
 
   const rows = Array.from({ length: total }, (_, i) => {
     const date = new Date(year, month, 1 + i);
+    // المكتب مغلق صباح الجمعة: صاحب وردية الصباح مرتاح، والعمل مساءً فقط.
+    const isFriday = date.getDay() === 5;
 
     const slots = { morning: [], evening: [], off: [] };
     units.forEach((unit) => {
       const key = shiftAt(unit.shift, i);
       slots[key].push(key === "off" ? shortLabel(unit.label) : unit.label.trim());
-      if (key !== "off") shiftCount.set(unit.id, shiftCount.get(unit.id) + 1);
+      const works = key === "evening" || (key === "morning" && !isFriday);
+      if (works) shiftCount.set(unit.id, shiftCount.get(unit.id) + 1);
     });
 
     return {
       id: formatDate(date),
       weekday: WEEKDAYS_AR[date.getDay()],
       date: formatDate(date),
-      isFriday: date.getDay() === 5,
+      isFriday,
       morning: slots.morning.join(" / "),
       evening: slots.evening.join(" / "),
       off: slots.off.join(" / "),

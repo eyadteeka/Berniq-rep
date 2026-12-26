@@ -33,7 +33,7 @@ const tool = getTool("schedule");
 const COLUMNS = [
   { id: "weekday", header: ROSTER_HEADERS.weekday, width: "9%", red: (r) => r.isFriday, look: "light" },
   { id: "date", header: ROSTER_HEADERS.date, width: "14%", red: (r) => r.isFriday, look: "large" },
-  { id: "morning", header: ROSTER_HEADERS.morning, width: "30%" },
+  { id: "morning", header: ROSTER_HEADERS.morning, width: "30%", red: (r) => r.isFriday },
   { id: "evening", header: ROSTER_HEADERS.evening, width: "30%" },
   { id: "off", header: ROSTER_HEADERS.off, width: "17%", red: true },
 ];
@@ -117,7 +117,10 @@ export default function SchedulePage() {
         [info.officeName],
         [],
         COLUMNS.map((c) => c.header),
-        ...result.rows.map((r) => COLUMNS.map((c) => r[c.id])),
+        // ملف Excel بلا ألوان، فتُكتب راحة صباح الجمعة نصًا.
+        ...result.rows.map((r) =>
+          COLUMNS.map((c) => (c.id === "morning" && r.isFriday ? `${r.morning} (OFF)` : r[c.id])),
+        ),
         [],
         [null, null, `إعداد مشرف : ${info.supervisor.trim()}`],
       ],

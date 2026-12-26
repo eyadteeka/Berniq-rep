@@ -15,7 +15,8 @@ const trio = () => [makeUnit("أحمد", "morning"), makeUnit("أحمد علي",
 describe("schedule load", () => {
   it("does not confuse a name with a longer name that contains it", () => {
     const { load } = generateSchedule({ year: 2026, month: 8, units: trio() });
-    expect(load.map((u) => u.shifts)).toEqual([20, 20, 20]);
+    // 20 نوبة لكل وحدة، ناقص صباحات الجمعة (4 و11 و18 و25 سبتمبر) لأن المكتب مغلق.
+    expect(load.map((u) => u.shifts)).toEqual([18, 19, 19]);
     expect(load.every((u) => u.shifts + u.offDays === 30)).toBe(true);
   });
 });
