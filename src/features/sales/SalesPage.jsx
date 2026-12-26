@@ -9,9 +9,18 @@ import EmptyState from "../../components/ui/EmptyState";
 import StatStrip from "../../components/ui/StatStrip";
 import { DailyBars, PaymentDonut } from "../../components/ui/Charts";
 import { IconSales, IconDownload, IconChart } from "../../components/ui/Icons";
-import { parseAgentFopFile, aggregateAgents, PAYMENT_COLUMNS } from "../../lib/parsers";
+import {
+  parseAgentFopFile,
+  aggregateAgents,
+  coveredMonths,
+  dropDuplicateReports,
+  reportsOverlap,
+  reportWarnings,
+  sameAgent,
+  PAYMENT_COLUMNS,
+} from "../../lib/parsers";
 import { exportSheet, exportElementToPdf } from "../../lib/exporters";
-import { MONTHS_AR, money } from "../../lib/format";
+import { money } from "../../lib/format";
 import { getTool } from "../../data/tools";
 import "./SalesPage.css";
 
@@ -23,19 +32,52 @@ const COLUMNS = [
   { id: "total", header: "المجموع", kind: "money", strong: true },
 ];
 
+/** كل ما يستحق المراجعة قبل اعتماد التقرير. */
+function collectWarnings(unique, duplicates) {
+  const warnings = duplicates.map((d) => `${d.file}: نسخة مكرّرة من تقرير آخر، فلم تُحسب.`);
+  unique.forEach((a, i) =>
+    unique.slice(i + 1).forEach((b) => {
+      if (sameAgent(a, b) && reportsOverlap(a, b)) {
+        warnings.push(
+          `${a.agentId}: الملفان ${a.file} و${b.file} يغطيان أيامًا مشتركة، وقد تكون مبيعاتها محسوبة مرتين.`,
+        );
+      }
+    }),
+  );
+  const months = coveredMonths(unique);
+  if (months.length > 1) {
+    warnings.push(`التقارير تغطي أكثر من شهر: ${months.map((m) => m.label).join("، ")}.`);
+  }
+  return [...warnings, ...reportWarnings(unique)];
+}
+
 export default function SalesPage() {
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState(null);
   const [agents, setAgents] = useState([]);
   const [problems, setProblems] = useState([]);
+  const [warnings, setWarnings] = useState([]);
+  const [exportError, setExportError] = useState(null);
   const [exporting, setExporting] = useState(false);
   const printRef = useRef(null);
 
+  const reset = () => {
+    setProblems([]);
+    setWarnings([]);
+    setExportError(null);
+    setReport(null);
+  };
+
+  // تغيير الملفات يلغي التقرير المعروض، حتى لا يُصدَّر تقرير لا يطابق القائمة.
+  const changeFiles = (list) => {
+    setFiles(list);
+    reset();
+  };
+
   const run = async () => {
     setBusy(true);
-    setProblems([]);
-    setReport(null);
+    reset();
 
     const parsed = [];
     const failed = [];
@@ -49,39 +91,46 @@ export default function SalesPage() {
     }
 
     setProblems(failed);
-    setAgents(parsed);
-    if (parsed.length) setReport(aggregateAgents(parsed));
+    const { unique, duplicates } = dropDuplicateReports(parsed);
+    setAgents(unique);
+    setWarnings(collectWarnings(unique, duplicates));
+    if (unique.length) setReport(aggregateAgents(unique));
     setBusy(false);
   };
 
-  const monthName = report?.rows.length
-    ? MONTHS_AR[Number(report.rows[0].date.slice(3, 5)) - 1]
-    : "";
-  const yearName = report?.rows.length ? report.rows[0].date.slice(6) : "";
-  const title = `تقرير المبيعات الفعلية — ${monthName} ${yearName}`;
+  const months = report ? coveredMonths(agents) : [];
+  const period = [...new Set([months[0]?.label, months.at(-1)?.label])].filter(Boolean).join(" – ");
+  const title = `تقرير المبيعات الفعلية — ${period}`;
+  const filename = `تقرير_المبيعات_${period.replace(/\s+/g, "_")}`;
 
   const toExcel = () => {
     const { rows, totals } = report;
-    exportSheet({
-      filename: `تقرير_المبيعات_${monthName}_${yearName}`,
-      sheetName: "المبيعات الفعلية",
-      colWidths: [14, 14, 14, 14, 14, 16],
-      merges: [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }],
-      aoa: [
-        [title],
-        ["التاريخ", "كاش", "صك", "وابس", "ادفعلي", "المجموع"],
-        ...rows.map((r) => [r.date, r.cash, r.check, r.wps, r.other, r.total]),
-        ["المجموع", totals.cash, totals.check, totals.wps, totals.other, totals.total],
-      ],
-    });
+    setExportError(null);
+    try {
+      exportSheet({
+        filename,
+        sheetName: "المبيعات الفعلية",
+        colWidths: [14, 14, 14, 14, 14, 16],
+        merges: [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }],
+        aoa: [
+          [title],
+          ["التاريخ", "كاش", "صك", "وابس", "ادفعلي", "المجموع"],
+          ...rows.map((r) => [r.date, r.cash, r.check, r.wps, r.other, r.total]),
+          ["المجموع", totals.cash, totals.check, totals.wps, totals.other, totals.total],
+        ],
+      });
+    } catch (err) {
+      setExportError(err.message);
+    }
   };
 
   const toPdf = async () => {
     setExporting(true);
+    setExportError(null);
     try {
-      await exportElementToPdf(printRef.current, `تقرير_المبيعات_${monthName}_${yearName}`);
+      await exportElementToPdf(printRef.current, filename);
     } catch (err) {
-      setProblems([err.message]);
+      setExportError(err.message);
     } finally {
       setExporting(false);
     }
@@ -101,7 +150,7 @@ export default function SalesPage() {
           label="تقارير المبيعات (PDF)"
           multiple
           files={files}
-          onChange={setFiles}
+          onChange={changeFiles}
           disabled={busy}
         />
         <CardActions>
@@ -128,18 +177,28 @@ export default function SalesPage() {
       ) : (
         <>
           {!report.resolvedPaymentSplit && (
-            <Alert tone="warn" title="تقارير بلا عمود FOP">
-              هذه التقارير لا تحمل طريقة الدفع بجانب كل معاملة:{" "}
+            <Alert tone="warn" title="معاملات بلا طريقة دفع">
+              في هذه التقارير معاملات لا تحمل طريقة الدفع بجانبها:{" "}
               <b>{report.missingFop.join("، ")}</b>. قيمها داخلة في المجموع اليومي لكنها
               غير موزّعة على الكاش والمصرفي، فيقلّ مجموع الأعمدة عن عمود المجموع. أعد
               تصديرها من Videcom مع تفعيل عمود <b>FOP</b> ليكتمل التوزيع.
             </Alert>
           )}
 
+          {warnings.length > 0 && (
+            <Alert tone="warn" title="راجع قبل الاعتماد">
+              <ul className="b-sales__list">
+                {warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </Alert>
+          )}
+
           <Card>
             <CardHead
               title={title}
-              hint={`${agents.length} موظف · ${report.rows.length} يوم عمل`}
+              hint={`${agents.length} تقرير · ${report.rows.length} يوم عمل`}
             />
 
             <StatStrip
@@ -177,6 +236,12 @@ export default function SalesPage() {
                 تنزيل PDF
               </Button>
             </CardActions>
+
+            {exportError && (
+              <Alert tone="error" title="لم يكتمل التصدير">
+                {exportError}
+              </Alert>
+            )}
           </Card>
 
           <Card>

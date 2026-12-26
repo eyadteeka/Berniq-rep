@@ -8,9 +8,13 @@ import FileDrop from "../../components/ui/FileDrop";
 import DataTable from "../../components/ui/DataTable";
 import EmptyState from "../../components/ui/EmptyState";
 import { IconLedger, IconDownload } from "../../components/ui/Icons";
-import { parseAgentFopFile } from "../../lib/parsers";
-import { readAnnualTemplate, applyMonthTotals } from "./annualEngine";
-import { exportRawSheet } from "../../lib/exporters";
+import { parseAgentFopFile, reportWarnings } from "../../lib/parsers";
+import {
+  readAnnualTemplate,
+  applyMonthTotals,
+  buildEntries,
+  downloadUpdatedTemplate,
+} from "./annualEngine";
 import { MONTHS_AR, percent, money } from "../../lib/format";
 import { getTool } from "../../data/tools";
 import "./AnnualPage.css";
@@ -27,12 +31,22 @@ export default function AnnualPage() {
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState(null);
   const [problems, setProblems] = useState([]);
+  const [warnings, setWarnings] = useState([]);
+  const [exportError, setExportError] = useState(null);
+
+  // أي تغيير في المدخلات يلغي المعاينة، حتى لا يُنزَّل ملف شهر باسم شهر آخر.
+  const reset = () => {
+    setOutcome(null);
+    setProblems([]);
+    setWarnings([]);
+    setExportError(null);
+  };
 
   const loadTemplate = async (list) => {
     setTemplateFiles(list);
     setTemplate(null);
     setTemplateError(null);
-    setOutcome(null);
+    reset();
     if (!list.length) return;
     try {
       setTemplate(await readAnnualTemplate(list[0]));
@@ -43,38 +57,43 @@ export default function AnnualPage() {
 
   const run = async () => {
     setBusy(true);
-    setProblems([]);
-    setOutcome(null);
+    reset();
 
-    const entries = [];
+    const parsed = [];
     const failed = [];
 
     for (const file of reportFiles) {
       try {
-        const parsed = await parseAgentFopFile(file);
-        if (!parsed.agentId) {
-          failed.push(`${file.name}: لم يُقرأ AgentID من الملف.`);
-          continue;
-        }
-        entries.push({ code: parsed.agentId, total: parsed.totals.GRAND, file: file.name });
+        parsed.push(await parseAgentFopFile(file));
       } catch (err) {
         failed.push(err.message);
       }
     }
 
+    const { entries, problems: rejected, notes } = buildEntries(parsed);
+    const wrongMonth = parsed
+      .filter((r) => r.days.some((d) => Math.floor(d.key / 100) % 100 !== month + 1))
+      .map((r) => `${r.file}: فيه مبيعات خارج شهر ${MONTHS_AR[month]} (المدى: ${r.range ?? "غير معروف"}).`);
+
     if (entries.length) {
       setOutcome(applyMonthTotals({ template, monthIndex: month, entries }));
     }
-    setProblems(failed);
+    setProblems([...failed, ...rejected]);
+    setWarnings([...wrongMonth, ...notes, ...reportWarnings(parsed)]);
     setBusy(false);
   };
 
   const download = () => {
-    exportRawSheet({
-      filename: `ALL_SALES_محدّث_${MONTHS_AR[month]}`,
-      sheetName: template.sheetName,
-      aoa: outcome.aoa,
-    });
+    setExportError(null);
+    try {
+      downloadUpdatedTemplate({
+        template,
+        updates: outcome.updates,
+        filename: `ALL_SALES_محدّث_${MONTHS_AR[month]}`,
+      });
+    } catch (err) {
+      setExportError(err.message);
+    }
   };
 
   return (
@@ -92,11 +111,17 @@ export default function AnnualPage() {
           accept=".xlsx,.xls"
           files={templateFiles}
           onChange={loadTemplate}
+          disabled={busy}
         />
         {templateError && <Alert tone="error" title="القالب غير مقروء">{templateError}</Alert>}
         {template && (
           <Alert tone="ok" title={`تم التعرّف على ${template.employees.length} موظفًا`}>
             {template.employees.map((e) => e.name).join(" · ")}
+          </Alert>
+        )}
+        {template?.missingCode.length > 0 && (
+          <Alert tone="warn" title="صفوف بلا Sine Code لن تدخل في الحساب">
+            {template.missingCode.join(" · ")}
           </Alert>
         )}
       </Card>
@@ -109,8 +134,11 @@ export default function AnnualPage() {
               <Select
                 id={id}
                 value={month}
-                disabled={!template}
-                onChange={(e) => setMonth(Number(e.target.value))}
+                disabled={!template || busy}
+                onChange={(e) => {
+                  setMonth(Number(e.target.value));
+                  reset();
+                }}
                 options={MONTHS_AR.map((m, i) => ({ value: i, label: m }))}
               />
             )}
@@ -121,8 +149,11 @@ export default function AnnualPage() {
           label="تقارير Videcom (PDF)"
           multiple
           files={reportFiles}
-          onChange={setReportFiles}
-          disabled={!template}
+          onChange={(list) => {
+            setReportFiles(list);
+            reset();
+          }}
+          disabled={!template || busy}
         />
 
         <CardActions>
@@ -137,10 +168,19 @@ export default function AnnualPage() {
         </CardActions>
 
         {problems.length > 0 && (
-          <Alert tone="error" title="ملفات لم تُقرأ">
+          <Alert tone="error" title="تقارير لم تُحتسب">
             <ul className="b-annual__list">
               {problems.map((p) => (
                 <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </Alert>
+        )}
+        {warnings.length > 0 && (
+          <Alert tone="warn" title="راجع قبل الاعتماد">
+            <ul className="b-annual__list">
+              {warnings.map((w) => (
+                <li key={w}>{w}</li>
               ))}
             </ul>
           </Alert>
@@ -190,6 +230,12 @@ export default function AnnualPage() {
               تنزيل القالب المحدّث
             </Button>
           </CardActions>
+
+          {exportError && (
+            <Alert tone="error" title="لم يكتمل التصدير">
+              {exportError}
+            </Alert>
+          )}
         </Card>
       )}
     </>

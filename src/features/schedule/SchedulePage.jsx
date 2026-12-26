@@ -24,6 +24,11 @@ import "./SchedulePage.css";
 const tool = getTool("schedule");
 const now = new Date();
 
+const BUILTIN_TITLES = [
+  { value: "sales", label: "جدول دوام موظفين مكتب مبيعات مطار مصراته" },
+  { value: "airport", label: "جدول دوام موظفين مكتب مطار مصراته" },
+];
+
 export default function SchedulePage() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
@@ -53,28 +58,29 @@ export default function SchedulePage() {
     return { value: y, label: String(y) };
   });
 
-  const getTitleOptions = () => {
-    const officeOptions = offices.map((office) => ({
+  const titleOptions = [
+    ...BUILTIN_TITLES,
+    ...offices.map((office) => ({
       value: `office_${office.id}`,
       label: `جدول دوام موظفين ${office.name}`,
-    }));
+    })),
+    { value: "custom", label: "تخصيص الاسم" },
+  ];
+  // إن حُذف المكتب المختار نعود إلى العنوان الافتراضي بدل عنوان فارغ.
+  const titleValue = titleOptions.some((o) => o.value === tableTitle) ? tableTitle : "sales";
+  const titleText =
+    titleValue === "custom"
+      ? customTitle.trim() || "جدول الدوام"
+      : titleOptions.find((o) => o.value === titleValue).label;
 
-    return [ ...officeOptions, { value: "custom", label: "تخصيص الاسم" }];
+  // أي تغيير في المدخلات يلغي الجدول المعروض، حتى لا يُصدَّر جدول شهر باسم شهر آخر.
+  const invalidating = (setter) => (value) => {
+    setter(value);
+    setResult(null);
   };
-
-  const getTitleText = () => {
-    if (tableTitle === "sales") {
-      return "جدول دوام موظفين مكتب مبيعات مطار مصراته";
-    } else if (tableTitle === "airport") {
-      return "جدول دوام موظفين مكتب مطار مصراته";
-    } else if (tableTitle.startsWith("office_")) {
-      const officeId = parseInt(tableTitle.split("_")[1]);
-      const office = offices.find((o) => o.id === officeId);
-      return office ? `جدول دوام موظفين ${office.name}` : customTitle;
-    } else {
-      return customTitle;
-    }
-  };
+  const changeMonth = invalidating(setMonth);
+  const changeYear = invalidating(setYear);
+  const changeUnits = invalidating(setUnits);
 
   const build = () => {
     const found = validateUnits(units);
@@ -89,17 +95,22 @@ export default function SchedulePage() {
   const rows = result?.rows ?? [];
 
   const toExcel = () => {
-    exportSheet({
-      filename: `جدول_دوام_${MONTHS_AR[month]}_${year}`,
-      sheetName: "الدوام",
-      colWidths: [12, 12, 28, 28, 24],
-      merges: [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }],
-      aoa: [
-        [`${getTitleText()} — ${monthLabel}`],
-        SCHEDULE_EXCEL_HEADERS,
-        ...rows.map((r) => [r.weekday, r.date, r.morning, r.evening, r.off]),
-      ],
-    });
+    setExportError(null);
+    try {
+      exportSheet({
+        filename: `جدول_دوام_${MONTHS_AR[month]}_${year}`,
+        sheetName: "الدوام",
+        colWidths: [12, 12, 28, 28, 24],
+        merges: [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }],
+        aoa: [
+          [`${titleText} — ${monthLabel}`],
+          SCHEDULE_EXCEL_HEADERS,
+          ...rows.map((r) => [r.weekday, r.date, r.morning, r.evening, r.off]),
+        ],
+      });
+    } catch (err) {
+      setExportError(err.message);
+    }
   };
 
   const toPdf = async () => {
@@ -117,25 +128,20 @@ export default function SchedulePage() {
   const scheduleContent = (
     <div className="b-sched__tabs-content">
       <Card>
-        <CardHead step="0" title="عنوان الجدول" />
+        <CardHead step="1" title="عنوان الجدول" />
         <FieldRow>
           <Field label="اختر عنوان الجدول">
             {(id) => (
               <Select
                 id={id}
-                value={tableTitle}
-                onChange={(e) => {
-                  setTableTitle(e.target.value);
-                  if (e.target.value !== "custom" && !e.target.value.startsWith("office_")) {
-                    setCustomTitle("");
-                  }
-                }}
-                options={getTitleOptions()}
+                value={titleValue}
+                onChange={(e) => setTableTitle(e.target.value)}
+                options={titleOptions}
               />
             )}
           </Field>
         </FieldRow>
-        {tableTitle === "custom" && (
+        {titleValue === "custom" && (
           <FieldRow>
             <Field label="أدخل العنوان المخصص">
               {(id) => (
@@ -145,7 +151,7 @@ export default function SchedulePage() {
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
                   placeholder="أدخل عنوان الجدول"
-                  className="b-field__input"
+                  className="b-input"
                 />
               )}
             </Field>
@@ -161,7 +167,7 @@ export default function SchedulePage() {
               <Select
                 id={id}
                 value={month}
-                onChange={(e) => setMonth(Number(e.target.value))}
+                onChange={(e) => changeMonth(Number(e.target.value))}
                 options={MONTHS_AR.map((m, i) => ({ value: i, label: m }))}
               />
             )}
@@ -171,7 +177,7 @@ export default function SchedulePage() {
               <Select
                 id={id}
                 value={year}
-                onChange={(e) => setYear(Number(e.target.value))}
+                onChange={(e) => changeYear(Number(e.target.value))}
                 options={yearOptions}
               />
             )}
@@ -194,13 +200,13 @@ export default function SchedulePage() {
               index={i}
               canRemove={units.length > 3}
               employees={employees}
-              onChange={(next) => setUnits(units.map((u) => (u.id === next.id ? next : u)))}
-              onRemove={() => setUnits(units.filter((u) => u.id !== unit.id))}
+              onChange={(next) => changeUnits((list) => list.map((u) => (u.id === next.id ? next : u)))}
+              onRemove={() => changeUnits((list) => list.filter((u) => u.id !== unit.id))}
             />
           ))}
         </div>
 
-        <Button variant="secondary" size="sm" icon={IconPlus} onClick={() => setUnits([...units, makeUnit()])}>
+        <Button variant="secondary" size="sm" icon={IconPlus} onClick={() => changeUnits((list) => [...list, makeUnit()])}>
           إضافة وحدة
         </Button>
 
@@ -238,7 +244,7 @@ export default function SchedulePage() {
 
           <div className="b-sched__load">
             {result.load.map((u) => (
-              <div className="b-sched__loadItem" key={u.label}>
+              <div className="b-sched__loadItem" key={u.id}>
                 <span className="b-sched__loadName">{u.label}</span>
                 <span className="b-sched__loadValue num">{u.shifts}</span>
                 <span className="b-sched__loadUnit">نوبة</span>
@@ -251,7 +257,7 @@ export default function SchedulePage() {
               <img src={textLogo} alt="شعار الشركة" className="b-sched__logo" />
             </div>
             <ArabicText as="h3" className="b-sched__printTitle">
-              {getTitleText()} — {MONTHS_AR[month]}{" "}
+              {titleText} — {MONTHS_AR[month]}{" "}
               <LtrText>{year}</LtrText>
             </ArabicText>
             <DataTable columns={SCHEDULE_COLUMNS} rows={rows} rowKey={(r) => r.id} />

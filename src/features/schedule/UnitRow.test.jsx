@@ -106,4 +106,41 @@ describe("UnitRow employee selection", () => {
 
     expect(input.value).toBe("Employee One");
   });
+
+  it("lets a typed name be corrected without splitting it in two", () => {
+    const container = renderUnitRow({
+      initialUnit: { id: "unit-1", label: "Employe", shift: "morning" },
+      employees: [],
+    });
+    const input = container.querySelector("input");
+    const type = (value) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+
+    act(() => input.focus());
+    type("Employee");
+    type("Employee One");
+    act(() => input.blur());
+
+    expect(input.value).toBe("Employee One");
+  });
+
+  it("replaces the search text with the chosen employee", () => {
+    const container = renderUnitRow({
+      initialUnit: { id: "unit-1", label: "Employee One", shift: "morning" },
+      employees: [{ id: "employee-2", name: "Employee Two" }],
+    });
+    const input = container.querySelector("input");
+
+    act(() => input.focus());
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Employee One / tw");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => container.querySelector(".b-unit__combobox-option").click());
+
+    expect(input.value).toBe("Employee One / Employee Two");
+  });
 });

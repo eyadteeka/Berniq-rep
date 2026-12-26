@@ -1,10 +1,9 @@
+import { useId } from "react";
 import "./Field.css";
 
-let seq = 0;
-const nextId = () => `f${(seq += 1)}`;
-
 export function Field({ label, hint, error, children, id }) {
-  const fieldId = id ?? nextId();
+  const autoId = useId();
+  const fieldId = id ?? autoId;
   return (
     <div className={`b-field ${error ? "is-error" : ""}`}>
       <label className="b-field__label" htmlFor={fieldId}>

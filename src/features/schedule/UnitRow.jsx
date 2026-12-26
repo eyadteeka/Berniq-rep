@@ -18,14 +18,16 @@ const splitLabel = (label) =>
 
 export default function UnitRow({ unit, index, canRemove, onChange, onRemove, employees = [] }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [inputValue, setInputValue] = useState("");
+  // نص الحقل أثناء الكتابة؛ null يعني أن المعروض هو unit.label نفسه.
+  const [draft, setDraft] = useState(null);
   const containerRef = useRef(null);
   const unitLabel = unit.label ?? "";
   const selectedEmployeeNames = splitLabel(unitLabel);
-  const inputDisplayValue = [unitLabel.trim(), inputValue]
-    .filter(Boolean)
-    .join(LABEL_SEPARATOR);
-  const normalizedSearchValue = inputValue.trim().toLocaleLowerCase();
+  // ما بعد آخر « / » هو نص البحث، وما قبله أسماء مكتملة.
+  const searchValue = draft === null ? "" : draft.split("/").pop().trim();
+  const normalizedSearchValue = selectedEmployeeNames.includes(searchValue)
+    ? ""
+    : searchValue.toLocaleLowerCase();
   const filteredEmployees = employees.filter(
     (employee) =>
       !selectedEmployeeNames.includes(employee.name) &&
@@ -44,64 +46,47 @@ export default function UnitRow({ unit, index, canRemove, onChange, onRemove, em
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const commitInputValue = () => {
-    const valueToCommit = inputValue.trim();
-    if (!valueToCommit || selectedEmployeeNames.includes(valueToCommit)) {
-      setInputValue("");
-      return;
-    }
+  const setNames = (names) => {
+    const label = [...new Set(names)].join(LABEL_SEPARATOR);
+    if (label !== unitLabel) onChange({ ...unit, label });
+  };
 
-    onChange({
-      ...unit,
-      label: [...selectedEmployeeNames, valueToCommit].join(LABEL_SEPARATOR),
-    });
-    setInputValue("");
+  const commitDraft = () => {
+    if (draft === null) return;
+    setNames(splitLabel(draft));
+    setDraft(null);
   };
 
   const handleSelectEmployee = (employeeName) => {
-    if (!selectedEmployeeNames.includes(employeeName)) {
-      onChange({
-        ...unit,
-        label: [...selectedEmployeeNames, employeeName].join(LABEL_SEPARATOR),
-      });
-    }
-    setInputValue("");
+    const typed = splitLabel(draft ?? unitLabel);
+    // نص البحث غير المكتمل يُستبدل بالاسم المختار، أما الاسم المكتمل فيبقى.
+    if (normalizedSearchValue && !employees.some((e) => e.name === searchValue)) typed.pop();
+    setNames([...typed, employeeName]);
+    setDraft(null);
     setIsOpen(true);
   };
 
   const handleInputChange = (e) => {
-    const nextValue = e.target.value;
-    const currentLabel = unitLabel.trim();
-
-    if (!currentLabel || nextValue.startsWith(currentLabel)) {
-      const nextSearchValue = currentLabel
-        ? nextValue.slice(currentLabel.length).replace(/^\s*\/\s*/, "")
-        : nextValue;
-      setInputValue(nextSearchValue);
-    } else {
-      onChange({ ...unit, label: nextValue });
-      setInputValue("");
-    }
-
+    setDraft(e.target.value);
     setIsOpen(true);
   };
 
   const handleInputKeyDown = (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      commitInputValue();
+      commitDraft();
       setIsOpen(false);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
       setIsOpen(true);
     } else if (e.key === "Escape") {
-      setInputValue("");
+      setDraft(null);
       setIsOpen(false);
     }
   };
 
   const handleInputBlur = () => {
-    commitInputValue();
+    commitDraft();
     setIsOpen(false);
   };
 
@@ -115,7 +100,7 @@ export default function UnitRow({ unit, index, canRemove, onChange, onRemove, em
             <div className="b-unit__combobox-input-wrapper">
               <TextInput
                 id={id}
-                value={inputDisplayValue}
+                value={draft ?? unitLabel}
                 onChange={handleInputChange}
                 onFocus={() => {
                   if (employees.length > 0) setIsOpen(true);

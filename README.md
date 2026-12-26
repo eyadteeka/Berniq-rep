@@ -1,16 +1,37 @@
-# React + Vite
+# تقارير مركز مبيعات مصراتة — برنيق للطيران
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+تطبيق ويب يعمل بالكامل داخل المتصفح، ولا يرفع أي ملف إلى خادم. فيه ثلاث أدوات:
 
-Currently, two official plugins are available:
+| الأداة | المدخل | الناتج |
+| --- | --- | --- |
+| جدول الدوام | أسماء الوحدات ووضعها في اليوم الأول | جدول شهر كامل (Excel / PDF) |
+| المبيعات اليومية | تقارير Videcom ‏"Sales Report by Agent + FOP" ‏(PDF) | تقرير مبيعات مجمّع (Excel / PDF) |
+| التتبّع السنوي | ملف Excel السنوي + تقارير Videcom | الملف نفسه بعد تحديث عمود الشهر |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## التشغيل
 
-## React Compiler
+يحتاج Node.js ‏22.12 أو أحدث.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```
+npm install
+npm run dev
+```
 
-## Expanding the Oxlint configuration
+| الأمر | الوظيفة |
+| --- | --- |
+| `npm test` | الاختبارات |
+| `npm run lint` | فحص الكود |
+| `npm run build` | بناء `dist/index.html` |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## ملاحظات
+
+- التطبيق يحتاج الإنترنت عند الفتح: مكتبات PDF وExcel والخطوط تُحمّل من cdnjs وGoogle Fonts.
+- أسماء الموظفين والمكاتب محفوظة في المتصفح نفسه (localStorage) ولا تنتقل بين الأجهزة.
+- كل push إلى `main` ينشر الموقع على GitHub Pages بعد نجاح الفحص والاختبارات.
+
+## أين أجد ماذا؟
+
+- `src/lib/parsers.js` — قراءة تقارير Videcom والتجميع والتحقق من المجاميع.
+- `src/features/annual/annualEngine.js` — تحديث الملف السنوي.
+- `src/features/schedule/scheduleEngine.js` — دورة الدوام الثلاثية.
+- `src/lib/exporters.js` — تصدير Excel وPDF.

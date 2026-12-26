@@ -25,6 +25,8 @@
 .b-drop__label { font-weight: 700; color: var(--ink-800); font-size: var(--fs-base); }
 .b-drop__cta { font-size: var(--fs-xs); }
 
+.b-drop__rejected { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--danger); }
+
 .b-drop__list { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; gap: var(--sp-2); }
 
 .b-drop__item {

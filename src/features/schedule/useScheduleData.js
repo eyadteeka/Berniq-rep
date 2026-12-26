@@ -1,82 +1,47 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
 const STORAGE_EMPLOYEES = "schedule_employees";
 const STORAGE_OFFICES = "schedule_offices";
 
-export function useEmployees() {
-  const [employees, setEmployees] = useState([]);
+/** يقرأ القائمة المحفوظة ويتجاهل أي محتوى تالف بدل أن تتعطّل الصفحة. */
+export function readStoredList(key) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(parsed)
+      ? parsed.filter((item) => item?.id != null && typeof item.name === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
-  useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_EMPLOYEES);
-    if (stored) {
-      try {
-        setEmployees(JSON.parse(stored));
-      } catch {
-        setEmployees([]);
-      }
+function useStoredList(key) {
+  const [items, setItems] = useState(() => readStoredList(key));
+
+  const save = (next) => {
+    setItems(next);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      // التخزين ممتلئ أو محظور: تبقى القائمة صالحة حتى إغلاق الصفحة.
     }
-  }, []);
-
-  const save = (newEmployees) => {
-    setEmployees(newEmployees);
-    localStorage.setItem(STORAGE_EMPLOYEES, JSON.stringify(newEmployees));
   };
 
-  const add = (name) => {
-    const newEmployee = {
-      id: Date.now(),
-      name: name.trim(),
-    };
-    save([...employees, newEmployee]);
-    return newEmployee;
+  return {
+    items,
+    add: (name) => save([...items, { id: Date.now(), name: name.trim() }]),
+    update: (id, name) =>
+      save(items.map((item) => (item.id === id ? { ...item, name: name.trim() } : item))),
+    remove: (id) => save(items.filter((item) => item.id !== id)),
   };
+}
 
-  const update = (id, name) => {
-    save(employees.map((e) => (e.id === id ? { ...e, name: name.trim() } : e)));
-  };
-
-  const remove = (id) => {
-    save(employees.filter((e) => e.id !== id));
-  };
-
-  return { employees, add, update, remove };
+export function useEmployees() {
+  const { items, ...actions } = useStoredList(STORAGE_EMPLOYEES);
+  return { employees: items, ...actions };
 }
 
 export function useOffices() {
-  const [offices, setOffices] = useState([]);
-
-  useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_OFFICES);
-    if (stored) {
-      try {
-        setOffices(JSON.parse(stored));
-      } catch {
-        setOffices([]);
-      }
-    }
-  }, []);
-
-  const save = (newOffices) => {
-    setOffices(newOffices);
-    localStorage.setItem(STORAGE_OFFICES, JSON.stringify(newOffices));
-  };
-
-  const add = (name) => {
-    const newOffice = {
-      id: Date.now(),
-      name: name.trim(),
-    };
-    save([...offices, newOffice]);
-    return newOffice;
-  };
-
-  const update = (id, name) => {
-    save(offices.map((o) => (o.id === id ? { ...o, name: name.trim() } : o)));
-  };
-
-  const remove = (id) => {
-    save(offices.filter((o) => o.id !== id));
-  };
-
-  return { offices, add, update, remove };
+  const { items, ...actions } = useStoredList(STORAGE_OFFICES);
+  return { offices: items, ...actions };
 }

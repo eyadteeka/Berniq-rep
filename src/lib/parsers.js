@@ -1,5 +1,5 @@
 import { extractLinesFromFile } from "./pdfText";
-import { toNumber, parseDayKey } from "./format";
+import { toNumber, parseDayKey, round2, money, MONTHS_AR } from "./format";
 
 /* ------------------------------------------------------------------ *
  * 1) Videcom — "Sales Report by Agent + FOP"                          *
@@ -28,6 +28,8 @@ export function parseAgentFopLines(lines) {
   const days = new Map();
   let hasPerRowFop = false;
   let sawGrand = false;
+  let sawFopTotal = false;
+  let skipped = 0;
 
   lines.forEach((line) => {
     const t = line.split(/\s+/);
@@ -35,6 +37,7 @@ export function parseAgentFopLines(lines) {
     if (t[0] === "01/01/1900" && t[1] === "Total") {
       if (FOP_CODES.includes(t[2])) {
         totals[t[2]] = toNumber(t[t.length - 1]);
+        sawFopTotal = true;
       } else {
         totals.GRAND = toNumber(t[t.length - 1]);
         sawGrand = true;
@@ -54,7 +57,11 @@ export function parseAgentFopLines(lines) {
     if (fop) hasPerRowFop = true;
 
     const amountToken = fop ? t[fopAt - 1] : t[t.length - 1];
-    if (!/^-?\d+(\.\d+)?$/.test(String(amountToken))) return;
+    // قد يأتي المبلغ بفواصل ألفية (1,234.50). وما لا يُقرأ يُعدّ ولا يُهمل بصمت.
+    if (!/^-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(String(amountToken))) {
+      skipped += 1;
+      return;
+    }
 
     const amount = toNumber(amountToken);
     const day = parseDayKey(t[0]);
@@ -68,13 +75,27 @@ export function parseAgentFopLines(lines) {
     bucket.total += amount;
   });
 
-  if (!sawGrand) totals.GRAND = totals.MMM + totals.MMR + totals.QQQ;
+  const dailyTotal = round2([...days.values()].reduce((s, d) => s + d.total, 0));
+  const unassigned = round2(
+    [...days.values()].reduce((s, d) => s + Math.abs(d.total - d.MMM - d.MMR - d.QQQ), 0),
+  );
+
+  if (!sawGrand) {
+    totals.GRAND = sawFopTotal ? totals.MMM + totals.MMR + totals.QQQ : dailyTotal;
+  }
 
   return {
     agentId,
     range,
     totals,
     hasPerRowFop,
+    /** مجموع المعاملات المقروءة — يُقارن بالمجموع المطبوع في التقرير. */
+    dailyTotal,
+    reportedTotal: sawGrand || sawFopTotal ? round2(totals.GRAND) : null,
+    /** قيمة المعاملات التي بلا طريقة دفع معروفة. */
+    unassigned,
+    /** معاملات ظهرت في الملف وتعذّرت قراءة مبلغها. */
+    skipped,
     days: [...days.values()].sort((a, b) => a.key - b.key),
   };
 }
@@ -87,7 +108,60 @@ export async function parseAgentFopFile(file) {
       `${file.name}: لم يُعثر على معاملات — تأكد أنه تصدير "Sales Report by Agent + FOP".`,
     );
   }
-  return result;
+  return { ...result, file: file.name };
+}
+
+/** يستبعد النسخ المتطابقة من التقرير نفسه حتى لا تُحسب مرتين. */
+export function dropDuplicateReports(reports) {
+  const seen = new Set();
+  const unique = [];
+  const duplicates = [];
+  reports.forEach((r) => {
+    const key = JSON.stringify([r.agentId, r.range, r.totals, r.days]);
+    if (seen.has(key)) duplicates.push(r);
+    else {
+      seen.add(key);
+      unique.push(r);
+    }
+  });
+  return { unique, duplicates };
+}
+
+/** هل يحمل تقريران للموظف نفسه أيامًا مشتركة؟ جمعهما قد يكرّر المبيعات. */
+export function reportsOverlap(a, b) {
+  const keys = new Set(a.days.map((d) => d.key));
+  return b.days.some((d) => keys.has(d.key));
+}
+
+export const sameAgent = (a, b) =>
+  Boolean(a.agentId && b.agentId) && a.agentId.toLowerCase() === b.agentId.toLowerCase();
+
+/** ملاحظات على سلامة أرقام كل ملف: فرق عن المجموع المطبوع أو أسطر لم تُقرأ. */
+export function reportWarnings(reports) {
+  return reports.flatMap((r) => {
+    const who = r.file ?? r.agentId ?? "ملف غير معروف";
+    const out = [];
+    if (r.skipped > 0) out.push(`${who}: ${r.skipped} معاملة تعذّرت قراءة مبلغها ولم تُحسب.`);
+    if (r.reportedTotal !== null && Math.abs(r.reportedTotal - r.dailyTotal) >= 0.01) {
+      out.push(
+        `${who}: مجموع المعاملات (${money(r.dailyTotal)}) لا يطابق المجموع المطبوع في التقرير (${money(r.reportedTotal)}).`,
+      );
+    }
+    return out;
+  });
+}
+
+/** الأشهر التي تغطيها التقارير، مثل ["2026-08"] مع تسمية عربية. */
+export function coveredMonths(reports) {
+  const months = new Map();
+  reports.forEach((r) =>
+    r.days.forEach((d) => {
+      const ym = Math.floor(d.key / 100);
+      const index = (ym % 100) - 1;
+      months.set(ym, { index, year: Math.floor(ym / 100), label: `${MONTHS_AR[index]} ${Math.floor(ym / 100)}` });
+    }),
+  );
+  return [...months.entries()].sort((a, b) => a[0] - b[0]).map(([, m]) => m);
 }
 
 export const PAYMENT_COLUMNS = [
@@ -125,14 +199,21 @@ export function aggregateAgents(agentResults) {
     });
   });
 
-  const rows = [...days.values()].sort((a, b) => a.key - b.key);
+  const rows = [...days.values()]
+    .sort((a, b) => a.key - b.key)
+    .map((r) => ({
+      ...r,
+      cash: round2(r.cash),
+      check: round2(r.check),
+      total: round2(r.total),
+    }));
   const totals = rows.reduce(
     (acc, r) => ({
-      cash: acc.cash + r.cash,
-      check: acc.check + r.check,
-      wps: acc.wps + r.wps,
-      other: acc.other + r.other,
-      total: acc.total + r.total,
+      cash: round2(acc.cash + r.cash),
+      check: round2(acc.check + r.check),
+      wps: round2(acc.wps + r.wps),
+      other: round2(acc.other + r.other),
+      total: round2(acc.total + r.total),
     }),
     { cash: 0, check: 0, wps: 0, other: 0, total: 0 },
   );
@@ -140,7 +221,7 @@ export function aggregateAgents(agentResults) {
   // التقرير الخالي من عمود FOP يدخل في المجموع اليومي لكنه لا يُنسب إلى
   // كاش أو مصرفي، فنُبلّغ عنه صراحةً بدل ترك فرق صامت في الأعمدة.
   const missingFop = agentResults
-    .filter((a) => !a.hasPerRowFop)
+    .filter((a) => a.unassigned >= 0.01)
     .map((a) => a.agentId ?? "غير معروف");
 
   return {

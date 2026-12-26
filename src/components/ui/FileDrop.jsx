@@ -2,6 +2,15 @@ import { useId, useRef, useState } from "react";
 import { IconUpload, IconFile, IconTrash } from "./Icons";
 import "./FileDrop.css";
 
+/** السحب والإفلات يتجاوز خاصية accept في المتصفح، فنطبّقها هنا أيضًا. */
+function matchesAccept(file, accept) {
+  return accept.split(",").some((rule) => {
+    const want = rule.trim().toLowerCase();
+    if (want.startsWith(".")) return file.name.toLowerCase().endsWith(want);
+    return file.type === want || (want === "application/pdf" && /\.pdf$/i.test(file.name));
+  });
+}
+
 export default function FileDrop({
   label,
   accept = "application/pdf",
@@ -14,9 +23,13 @@ export default function FileDrop({
   const inputId = useId();
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
+  const [rejected, setRejected] = useState([]);
 
   const emit = (list) => {
-    const next = [...list].filter((f) => f);
+    const all = [...list];
+    const next = all.filter((f) => matchesAccept(f, accept));
+    setRejected(all.filter((f) => !next.includes(f)).map((f) => f.name));
+    if (!next.length) return;
     onChange(multiple ? next : next.slice(0, 1));
   };
 
@@ -60,6 +73,12 @@ export default function FileDrop({
         />
       </label>
 
+      {rejected.length > 0 && (
+        <p className="b-drop__rejected" role="alert">
+          نوع الملف غير مناسب هنا: {rejected.join("، ")}
+        </p>
+      )}
+
       {files.length > 0 && (
         <ul className="b-drop__list">
           {files.map((entry, i) => {
@@ -72,6 +91,7 @@ export default function FileDrop({
                 <button
                   type="button"
                   className="b-drop__remove"
+                  disabled={disabled}
                   onClick={() => removeAt(i)}
                   aria-label={`إزالة ${file.name}`}
                 >

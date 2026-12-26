@@ -44,7 +44,6 @@ export default function OfficeManager({ offices, onAdd, onUpdate, onRemove }) {
   return (
     <Card>
       <CardHead
-        step="0"
         title="إدارة المكاتب"
         hint="أضف أسماء المكاتب والفروع هنا لتسهيل الاستخدام في الجداول"
       />
@@ -62,11 +61,11 @@ export default function OfficeManager({ offices, onAdd, onUpdate, onRemove }) {
                   setNewName(e.target.value);
                   setError("");
                 }}
-                onKeyPress={(e) => {
+                onKeyDown={(e) => {
                   if (e.key === "Enter") handleAdd();
                 }}
                 placeholder="مثال: مكتب مبيعات / مكتب المطار / ..."
-                className="b-field__input"
+                className="b-input"
               />
             )}
           </Field>
@@ -96,7 +95,7 @@ export default function OfficeManager({ offices, onAdd, onUpdate, onRemove }) {
                         setEditName(e.target.value);
                         setError("");
                       }}
-                      onKeyPress={(e) => {
+                      onKeyDown={(e) => {
                         if (e.key === "Enter") handleUpdate(office.id);
                       }}
                       className="b-off__input"
@@ -111,8 +110,11 @@ export default function OfficeManager({ offices, onAdd, onUpdate, onRemove }) {
                     </Button>
                     <Button
                       size="sm"
-                      variant="tertiary"
-                      onClick={() => setEditId(null)}
+                      variant="ghost"
+                      onClick={() => {
+                        setEditId(null);
+                        setError("");
+                      }}
                     >
                       إلغاء
                     </Button>
@@ -123,7 +125,7 @@ export default function OfficeManager({ offices, onAdd, onUpdate, onRemove }) {
                     <div className="b-off__actions">
                       <Button
                         size="sm"
-                        variant="tertiary"
+                        variant="ghost"
                         onClick={() => {
                           setEditId(office.id);
                           setEditName(office.name);

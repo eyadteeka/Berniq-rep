@@ -44,7 +44,6 @@ export default function EmployeeManager({ employees, onAdd, onUpdate, onRemove }
   return (
     <Card>
       <CardHead
-        step="0"
         title="إدارة الموظفين"
         hint="أضف أسماء الموظفين هنا لتسهيل الاستخدام في الجداول"
       />
@@ -62,11 +61,11 @@ export default function EmployeeManager({ employees, onAdd, onUpdate, onRemove }
                   setNewName(e.target.value);
                   setError("");
                 }}
-                onKeyPress={(e) => {
+                onKeyDown={(e) => {
                   if (e.key === "Enter") handleAdd();
                 }}
                 placeholder="أدخل اسم الموظف"
-                className="b-field__input"
+                className="b-input"
               />
             )}
           </Field>
@@ -96,7 +95,7 @@ export default function EmployeeManager({ employees, onAdd, onUpdate, onRemove }
                         setEditName(e.target.value);
                         setError("");
                       }}
-                      onKeyPress={(e) => {
+                      onKeyDown={(e) => {
                         if (e.key === "Enter") handleUpdate(emp.id);
                       }}
                       className="b-emp__input"
@@ -111,8 +110,11 @@ export default function EmployeeManager({ employees, onAdd, onUpdate, onRemove }
                     </Button>
                     <Button
                       size="sm"
-                      variant="tertiary"
-                      onClick={() => setEditId(null)}
+                      variant="ghost"
+                      onClick={() => {
+                        setEditId(null);
+                        setError("");
+                      }}
                     >
                       إلغاء
                     </Button>
@@ -123,7 +125,7 @@ export default function EmployeeManager({ employees, onAdd, onUpdate, onRemove }
                     <div className="b-emp__actions">
                       <Button
                         size="sm"
-                        variant="tertiary"
+                        variant="ghost"
                         onClick={() => {
                           setEditId(emp.id);
                           setEditName(emp.name);

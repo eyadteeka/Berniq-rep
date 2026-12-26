@@ -1,0 +1,14 @@
+{
+  "name": "تقارير مركز مبيعات مصراتة · برنيق للطيران",
+  "short_name": "تقارير برنيق",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#faf7f9",
+  "theme_color": "#140a12",
+  "icons": [
+    { "src": "./icon-144.png", "sizes": "144x144", "type": "image/png" },
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }
+  ]
+}

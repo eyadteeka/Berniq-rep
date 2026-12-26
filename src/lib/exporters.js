@@ -1,6 +1,5 @@
 import { getXlsx, getJsPdf, getHtml2Canvas } from "./vendors";
 import { applyPdfFontStack, ensurePdfFontsReady } from "./pdfFonts";
-import { money } from "./format";
 
 /** ينشئ مصنّف Excel بعرض RTL وأعمدة مضبوطة ثم ينزّله. */
 export function exportSheet({ filename, sheetName, aoa, colWidths, merges }) {
@@ -15,14 +14,28 @@ export function exportSheet({ filename, sheetName, aoa, colWidths, merges }) {
   XLSX.writeFile(wb, `${filename}.xlsx`);
 }
 
-/** ينشئ مصنّفًا من مصفوفة خام (يُستخدم لتحديث قالب التتبع السنوي). */
-export function exportRawSheet({ filename, sheetName, aoa }) {
-  const XLSX = getXlsx();
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, sheetName);
-  XLSX.writeFile(wb, `${filename}.xlsx`);
+/**
+ * يقسّم صورة طويلة إلى صفحات تنتهي عند حدود الصفوف، فلا يُقصّ سطر بين صفحتين.
+ * breaks: مواضع مسموح القطع عندها. إن لم يوجد موضع داخل الصفحة نقطع عند نهايتها.
+ */
+export function pageSlices(total, pageSize, breaks = []) {
+  const slices = [];
+  let start = 0;
+  while (total - start > 0.5) {
+    const limit = start + pageSize;
+    let end = total;
+    if (limit < total) {
+      const fits = breaks.filter((b) => b > start && b <= limit);
+      end = fits.length ? Math.max(...fits) : limit;
+    }
+    slices.push([start, end]);
+    start = end;
+  }
+  return slices;
 }
+
+/** عرض ثابت لنسخة التصدير حتى يخرج الملف نفسه من الهاتف والحاسوب. */
+const EXPORT_VIEWPORT = 1180;
 
 /**
  * يصوّر عنصر DOM ويحفظه PDF متعدّد الصفحات.
@@ -32,44 +45,53 @@ export function exportRawSheet({ filename, sheetName, aoa }) {
 export async function exportElementToPdf(element, filename) {
   if (!element) throw new Error("لا يوجد محتوى للتصدير.");
 
-  await ensurePdfFontsReady();
-  applyPdfFontStack(element);
-
   const html2canvas = getHtml2Canvas();
   const JsPDF = getJsPdf();
+  await ensurePdfFontsReady();
+
+  // نسب مواضع نهايات الصفوف من ارتفاع العنصر، تُقاس على النسخة المصوَّرة نفسها.
+  let rowEnds = [];
 
   const canvas = await html2canvas(element, {
     scale: 1.5,
     backgroundColor: "#ffffff",
     useCORS: true,
     logging: false,
+    windowWidth: Math.max(window.innerWidth, EXPORT_VIEWPORT),
     onclone: (_doc, clonedEl) => {
       applyPdfFontStack(clonedEl);
+      const box = clonedEl.getBoundingClientRect();
+      if (!box.height) return;
+      rowEnds = [...clonedEl.querySelectorAll("tr")].map(
+        (row) => (row.getBoundingClientRect().bottom - box.top) / box.height,
+      );
     },
   });
 
   const pdf = new JsPDF("p", "mm", "a4");
-  const pageW = pdf.internal.pageSize.getWidth();
-  const pageH = pdf.internal.pageSize.getHeight();
   const margin = 10;
-  const imgW = pageW - margin * 2;
-  const imgH = (canvas.height * imgW) / canvas.width;
-  const image = canvas.toDataURL("image/png");
+  const imgW = pdf.internal.pageSize.getWidth() - margin * 2;
+  const pageH = pdf.internal.pageSize.getHeight() - margin * 2;
+  const pxPerMm = canvas.width / imgW;
 
-  let remaining = imgH;
-  let offset = margin;
+  const slices = pageSlices(
+    canvas.height,
+    Math.floor(pageH * pxPerMm),
+    rowEnds.map((ratio) => Math.round(ratio * canvas.height)),
+  );
 
-  pdf.addImage(image, "PNG", margin, offset, imgW, imgH);
-  remaining -= pageH - margin * 2;
+  slices.forEach(([start, end], i) => {
+    const page = document.createElement("canvas");
+    page.width = canvas.width;
+    page.height = Math.ceil(end - start);
+    const ctx = page.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, page.width, page.height);
+    ctx.drawImage(canvas, 0, -start);
 
-  while (remaining > 0) {
-    offset = margin - (imgH - remaining);
-    pdf.addPage();
-    pdf.addImage(image, "PNG", margin, offset, imgW, imgH);
-    remaining -= pageH - margin * 2;
-  }
+    if (i > 0) pdf.addPage();
+    pdf.addImage(page.toDataURL("image/png"), "PNG", margin, margin, imgW, page.height / pxPerMm);
+  });
 
   pdf.save(`${filename}.pdf`);
 }
-
-export const asMoneyRow = (values) => values.map((v) => money(v));

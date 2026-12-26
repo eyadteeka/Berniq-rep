@@ -16,7 +16,8 @@ export function readArrayBuffer(file) {
  */
 export async function extractLines(arrayBuffer) {
   const pdfjs = getPdfJs();
-  const doc = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+  // isEvalSupported: false يسدّ CVE-2024-4367 (تنفيذ كود من PDF خبيث) في pdf.js 3.x.
+  const doc = await pdfjs.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
   const lines = [];
 
   for (let p = 1; p <= doc.numPages; p += 1) {

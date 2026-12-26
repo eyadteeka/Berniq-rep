@@ -26,6 +26,15 @@ export function validateUnits(units) {
   if (units.length < 3) errors.push("الدورة الثلاثية تحتاج ٣ وحدات على الأقل.");
   if (units.some((u) => !u.label.trim())) errors.push("هناك وحدة بدون اسم.");
 
+  const seen = new Set();
+  const repeated = new Set();
+  units
+    .flatMap((u) => [...new Set(u.label.split("/").map((n) => n.trim()).filter(Boolean))])
+    .forEach((name) => (seen.has(name) ? repeated.add(name) : seen.add(name)));
+  if (repeated.size) {
+    errors.push(`الاسم مكرّر في أكثر من وحدة: ${[...repeated].join("، ")}.`);
+  }
+
   const morning = units.filter((u) => u.shift === "morning").length;
   const evening = units.filter((u) => u.shift === "evening").length;
   if (morning !== 1) errors.push("اليوم الأول يحتاج وحدة صباحية واحدة بالضبط.");
@@ -39,6 +48,9 @@ export function generateSchedule({ year, month, units }) {
   const total = daysInMonth(year, month);
   const start = new Date(year, month, 1);
 
+  // نعدّ النوبات أثناء التوزيع لا بالبحث في النص: «أحمد» جزء من «أحمد علي».
+  const shiftCount = new Map(units.map((u) => [u.id, 0]));
+
   const rows = Array.from({ length: total }, (_, i) => {
     const date = new Date(start);
     date.setDate(start.getDate() + i);
@@ -48,6 +60,7 @@ export function generateSchedule({ year, month, units }) {
       const status = (i + SHIFTS[unit.shift].offset) % 3;
       const key = status === 0 ? "morning" : status === 1 ? "evening" : "off";
       slots[key].push(unit.label.trim());
+      if (key !== "off") shiftCount.set(unit.id, shiftCount.get(unit.id) + 1);
     });
 
     return {
@@ -61,10 +74,8 @@ export function generateSchedule({ year, month, units }) {
   });
 
   const load = units.map((unit) => {
-    const shifts = rows.filter(
-      (r) => r.morning.includes(unit.label.trim()) || r.evening.includes(unit.label.trim()),
-    ).length;
-    return { label: unit.label.trim(), shifts, offDays: total - shifts };
+    const shifts = shiftCount.get(unit.id);
+    return { id: unit.id, label: unit.label.trim(), shifts, offDays: total - shifts };
   });
 
   return { rows, load, total };
