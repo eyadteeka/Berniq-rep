@@ -81,6 +81,15 @@ export const IconTrash = (p) => (
   </Icon>
 );
 
+/** تقويم عليه علامة صح: إقفال الشهر */
+export const IconClose = (p) => (
+  <Icon {...p}>
+    <rect x="3" y="5" width="18" height="16" rx="3" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+    <path d="m8.5 15.5 2.5 2.5 4.5-4.5" />
+  </Icon>
+);
+
 export const IconCheck = (p) => (
   <Icon {...p}>
     <path d="m5 12.5 4.5 4.5L19 7" />

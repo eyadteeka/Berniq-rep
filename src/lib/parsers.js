@@ -111,6 +111,20 @@ export async function parseAgentFopFile(file) {
   return { ...result, file: file.name };
 }
 
+/** يقرأ مجموعة ملفات؛ الملف التالف لا يوقف البقية بل يعود في failed. */
+export async function parseReportFiles(files) {
+  const reports = [];
+  const failed = [];
+  for (const file of files) {
+    try {
+      reports.push(await parseAgentFopFile(file));
+    } catch (err) {
+      failed.push(err.message.includes(file.name) ? err.message : `${file.name}: ${err.message}`);
+    }
+  }
+  return { reports, failed };
+}
+
 /** يستبعد النسخ المتطابقة من التقرير نفسه حتى لا تُحسب مرتين. */
 export function dropDuplicateReports(reports) {
   const seen = new Set();
@@ -151,7 +165,7 @@ export function reportWarnings(reports) {
   });
 }
 
-/** الأشهر التي تغطيها التقارير، مثل ["2026-08"] مع تسمية عربية. */
+/** الأشهر التي تغطيها التقارير بالترتيب: [{ index, year, label }]. */
 export function coveredMonths(reports) {
   const months = new Map();
   reports.forEach((r) =>

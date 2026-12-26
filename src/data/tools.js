@@ -1,7 +1,17 @@
-import { IconRoster, IconSales, IconLedger } from "../components/ui/Icons";
+import { IconClose, IconRoster, IconSales, IconLedger } from "../components/ui/Icons";
 
 /** مصدر واحد للحقيقة: التنقّل، البطاقات، وعناوين الصفحات تقرأ من هنا. */
 export const TOOLS = [
+  {
+    id: "close",
+    code: "CLSE",
+    name: "إقفال الشهر",
+    tagline: "كل تقارير الشهر برفعة واحدة",
+    description:
+      "يكشف التقارير الناقصة والمجاميع غير المطابقة، ويجهّز تقرير المبيعات والملف السنوي معًا، ويقارن بالشهر السابق.",
+    icon: IconClose,
+    input: "PDF + Excel",
+  },
   {
     id: "schedule",
     code: "RSTR",

@@ -8,7 +8,7 @@ import FileDrop from "../../components/ui/FileDrop";
 import DataTable from "../../components/ui/DataTable";
 import EmptyState from "../../components/ui/EmptyState";
 import { IconLedger, IconDownload } from "../../components/ui/Icons";
-import { parseAgentFopFile, reportWarnings } from "../../lib/parsers";
+import { parseReportFiles, reportWarnings } from "../../lib/parsers";
 import {
   readAnnualTemplate,
   applyMonthTotals,
@@ -59,17 +59,7 @@ export default function AnnualPage() {
     setBusy(true);
     reset();
 
-    const parsed = [];
-    const failed = [];
-
-    for (const file of reportFiles) {
-      try {
-        parsed.push(await parseAgentFopFile(file));
-      } catch (err) {
-        failed.push(err.message);
-      }
-    }
-
+    const { reports: parsed, failed } = await parseReportFiles(reportFiles);
     const { entries, problems: rejected, notes } = buildEntries(parsed);
     const wrongMonth = parsed
       .filter((r) => r.days.some((d) => Math.floor(d.key / 100) % 100 !== month + 1))

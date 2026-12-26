@@ -7,8 +7,7 @@
   display: flex;
   gap: 4px;
   border-bottom: 2px solid var(--line);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+  overflow: auto hidden;
   background: var(--surface-sunk);
   border-radius: var(--r-md) var(--r-md) 0 0;
 }

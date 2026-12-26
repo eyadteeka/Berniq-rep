@@ -1,86 +1,98 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import PageHeader from "../../components/layout/PageHeader";
 import { Card, CardHead, CardActions } from "../../components/ui/Card";
 import { Field, Select, FieldRow } from "../../components/ui/Field";
 import Button from "../../components/ui/Button";
 import Alert from "../../components/ui/Alert";
-import DataTable from "../../components/ui/DataTable";
 import EmptyState from "../../components/ui/EmptyState";
-import UnitRow from "./UnitRow";
-import { IconPlus, IconDownload, IconRoster, IconCheck } from "../../components/ui/Icons";
-import { generateSchedule, makeUnit, validateUnits } from "./scheduleEngine";
-import { SCHEDULE_COLUMNS, SCHEDULE_EXCEL_HEADERS } from "./scheduleColumns";
-import { exportSheet, exportElementToPdf } from "../../lib/exporters";
+import OfficialSheet from "../../components/ui/OfficialSheet";
+import { IconPlus, IconRoster, IconCheck } from "../../components/ui/Icons";
+import { exportSheet } from "../../lib/exporters";
 import { MONTHS_AR, daysInMonth } from "../../lib/format";
-import { ArabicText, LtrText } from "../../components/ui/Bidi";
 import { getTool } from "../../data/tools";
-import textLogo from "../../assets/text-logo.jpeg";
+import { useSheetInfo } from "../shared/useSheetInfo";
+import SheetInfoFields from "../shared/SheetInfoFields";
+import SheetDownloads from "../shared/SheetDownloads";
+import UnitRow from "./UnitRow";
 import Tabs from "./Tabs";
 import EmployeeManager from "./EmployeeManager";
 import OfficeManager from "./OfficeManager";
-import { useEmployees, useOffices } from "./useScheduleData";
+import {
+  ROSTER_HEADERS,
+  carryUnits,
+  generateSchedule,
+  makeUnit,
+  nextMonth,
+  validateUnits,
+} from "./scheduleEngine";
+import { useEmployees, useLastRoster, useOffices } from "./useScheduleData";
 import "./SchedulePage.css";
 
 const tool = getTool("schedule");
-const now = new Date();
 
-const BUILTIN_TITLES = [
-  { value: "sales", label: "جدول دوام موظفين مكتب مبيعات مطار مصراته" },
-  { value: "airport", label: "جدول دوام موظفين مكتب مطار مصراته" },
+const COLUMNS = [
+  { id: "weekday", header: ROSTER_HEADERS.weekday, width: "9%", red: (r) => r.isFriday, look: "light" },
+  { id: "date", header: ROSTER_HEADERS.date, width: "14%", red: (r) => r.isFriday, look: "large" },
+  { id: "morning", header: ROSTER_HEADERS.morning, width: "30%" },
+  { id: "evening", header: ROSTER_HEADERS.evening, width: "30%" },
+  { id: "off", header: ROSTER_HEADERS.off, width: "17%", red: true },
 ];
 
+/** أول زيارة: الشهر الحالي ووحدات فارغة. بعدها: الشهر التالي لآخر جدول والدورة مكمّلة. */
+function initialSetup(last) {
+  if (last) {
+    const period = nextMonth(last);
+    const units = last.units.map((u) => makeUnit(u.label, u.shift));
+    return { period, units: carryUnits(units, last, period), carried: true };
+  }
+  const now = new Date();
+  return {
+    period: { year: now.getFullYear(), month: now.getMonth() },
+    units: [makeUnit("", "morning"), makeUnit("", "evening"), makeUnit("", "off")],
+    carried: false,
+  };
+}
+
 export default function SchedulePage() {
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth());
-  const [units, setUnits] = useState(() => [
-    makeUnit("", "morning"),
-    makeUnit("", "evening"),
-    makeUnit("", "off"),
-  ]);
+  const [last, saveLast] = useLastRoster();
+  // carried: وضع اليوم الأول محسوب من آخر جدول، فيتحرك مع تغيير الشهر.
+  const [setup, setSetup] = useState(() => initialSetup(last));
   const [result, setResult] = useState(null);
   const [errors, setErrors] = useState([]);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState(null);
-  const [tableTitle, setTableTitle] = useState("sales");
-  const [customTitle, setCustomTitle] = useState("");
   const [activeTab, setActiveTab] = useState("schedule");
-  const printRef = useRef(null);
+  const sheetRef = useRef(null);
 
-  // استدعاء الـ hooks للموظفين والمكاتب
+  const info = useSheetInfo();
   const { employees, add: addEmployee, update: updateEmployee, remove: removeEmployee } = useEmployees();
   const { offices, add: addOffice, update: updateOffice, remove: removeOffice } = useOffices();
 
+  const { period, units, carried } = setup;
+  const { year, month } = period;
   const monthLabel = `${MONTHS_AR[month]} ${year}`;
-  const dayCount = useMemo(() => daysInMonth(year, month), [year, month]);
+  const title = `جدول دوام الموظفين لشهر ${monthLabel}`;
 
-  const yearOptions = Array.from({ length: 5 }, (_, i) => {
-    const y = now.getFullYear() - 1 + i;
-    return { value: y, label: String(y) };
-  });
-
-  const titleOptions = [
-    ...BUILTIN_TITLES,
-    ...offices.map((office) => ({
-      value: `office_${office.id}`,
-      label: `جدول دوام موظفين ${office.name}`,
-    })),
-    { value: "custom", label: "تخصيص الاسم" },
-  ];
-  // إن حُذف المكتب المختار نعود إلى العنوان الافتراضي بدل عنوان فارغ.
-  const titleValue = titleOptions.some((o) => o.value === tableTitle) ? tableTitle : "sales";
-  const titleText =
-    titleValue === "custom"
-      ? customTitle.trim() || "جدول الدوام"
-      : titleOptions.find((o) => o.value === titleValue).label;
+  const thisYear = new Date().getFullYear();
+  const years = [...new Set([-1, 0, 1, 2, 3].map((d) => thisYear + d).concat(year))].sort();
 
   // أي تغيير في المدخلات يلغي الجدول المعروض، حتى لا يُصدَّر جدول شهر باسم شهر آخر.
-  const invalidating = (setter) => (value) => {
-    setter(value);
+  const changeSetup = (updater) => {
+    setSetup(updater);
     setResult(null);
+    setErrors([]);
   };
-  const changeMonth = invalidating(setMonth);
-  const changeYear = invalidating(setYear);
-  const changeUnits = invalidating(setUnits);
+
+  const changePeriod = (patch) =>
+    changeSetup((s) => {
+      const next = { ...s.period, ...patch };
+      return { ...s, period: next, units: s.carried ? carryUnits(s.units, s.period, next) : s.units };
+    });
+
+  const changeUnit = (next) =>
+    changeSetup((s) => ({
+      ...s,
+      carried: s.carried && s.units.find((u) => u.id === next.id)?.shift === next.shift,
+      units: s.units.map((u) => (u.id === next.id ? next : u)),
+    }));
 
   const build = () => {
     const found = validateUnits(units);
@@ -90,84 +102,42 @@ export default function SchedulePage() {
       return;
     }
     setResult(generateSchedule({ year, month, units }));
+    saveLast({ year, month, units: units.map(({ label, shift }) => ({ label, shift })) });
+    setSetup((s) => ({ ...s, carried: true }));
   };
 
-  const rows = result?.rows ?? [];
-
-  const toExcel = () => {
-    setExportError(null);
-    try {
-      exportSheet({
-        filename: `جدول_دوام_${MONTHS_AR[month]}_${year}`,
-        sheetName: "الدوام",
-        colWidths: [12, 12, 28, 28, 24],
-        merges: [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }],
-        aoa: [
-          [`${titleText} — ${monthLabel}`],
-          SCHEDULE_EXCEL_HEADERS,
-          ...rows.map((r) => [r.weekday, r.date, r.morning, r.evening, r.off]),
-        ],
-      });
-    } catch (err) {
-      setExportError(err.message);
-    }
-  };
-
-  const toPdf = async () => {
-    setExporting(true);
-    setExportError(null);
-    try {
-      await exportElementToPdf(printRef.current, `جدول_دوام_${MONTHS_AR[month]}_${year}`);
-    } catch (err) {
-      setExportError(err.message);
-    } finally {
-      setExporting(false);
-    }
-  };
+  const toExcel = () =>
+    exportSheet({
+      filename: `جدول_دوام_${MONTHS_AR[month]}_${year}`,
+      sheetName: "الدوام",
+      colWidths: [10, 13, 30, 30, 20],
+      merges: [0, 1].map((r) => ({ s: { r, c: 0 }, e: { r, c: 4 } })),
+      aoa: [
+        [title],
+        [info.officeName],
+        [],
+        COLUMNS.map((c) => c.header),
+        ...result.rows.map((r) => COLUMNS.map((c) => r[c.id])),
+        [],
+        [null, null, `إعداد مشرف : ${info.supervisor.trim()}`],
+      ],
+    });
 
   const scheduleContent = (
     <div className="b-sched__tabs-content">
       <Card>
-        <CardHead step="1" title="عنوان الجدول" />
-        <FieldRow>
-          <Field label="اختر عنوان الجدول">
-            {(id) => (
-              <Select
-                id={id}
-                value={titleValue}
-                onChange={(e) => setTableTitle(e.target.value)}
-                options={titleOptions}
-              />
-            )}
-          </Field>
-        </FieldRow>
-        {titleValue === "custom" && (
-          <FieldRow>
-            <Field label="أدخل العنوان المخصص">
-              {(id) => (
-                <input
-                  id={id}
-                  type="text"
-                  value={customTitle}
-                  onChange={(e) => setCustomTitle(e.target.value)}
-                  placeholder="أدخل عنوان الجدول"
-                  className="b-input"
-                />
-              )}
-            </Field>
-          </FieldRow>
-        )}
-      </Card>
-
-      <Card>
-        <CardHead step="2" title="الشهر" hint={`${dayCount} يومًا في ${monthLabel}.`} />
+        <CardHead
+          step="1"
+          title="بيانات الجدول"
+          hint={`تظهر في رأس الورقة وأسفلها. ${daysInMonth(year, month)} يومًا في ${monthLabel}.`}
+        />
         <FieldRow>
           <Field label="الشهر">
             {(id) => (
               <Select
                 id={id}
                 value={month}
-                onChange={(e) => changeMonth(Number(e.target.value))}
+                onChange={(e) => changePeriod({ month: Number(e.target.value) })}
                 options={MONTHS_AR.map((m, i) => ({ value: i, label: m }))}
               />
             )}
@@ -177,20 +147,29 @@ export default function SchedulePage() {
               <Select
                 id={id}
                 value={year}
-                onChange={(e) => changeYear(Number(e.target.value))}
-                options={yearOptions}
+                onChange={(e) => changePeriod({ year: Number(e.target.value) })}
+                options={years.map((y) => ({ value: y, label: String(y) }))}
               />
             )}
           </Field>
+          <SheetInfoFields info={info} />
         </FieldRow>
       </Card>
 
       <Card>
         <CardHead
-          step="3"
+          step="2"
           title="الموظفون"
           hint="الوحدة قد تكون موظفًا واحدًا أو أكثر يتناوبون معًا — افصل الأسماء بـ « / »."
         />
+
+        {last && carried && !result && (
+          <div className="b-sched__carry">
+            <Alert title={`الدورة محسوبة من جدول ${MONTHS_AR[last.month]} ${last.year}`}>
+              وضع اليوم الأول مضبوط تلقائيًا ليكمل آخر جدول. غيّره يدويًا إن تبدّلت الدورة.
+            </Alert>
+          </div>
+        )}
 
         <div>
           {units.map((unit, i) => (
@@ -200,13 +179,20 @@ export default function SchedulePage() {
               index={i}
               canRemove={units.length > 3}
               employees={employees}
-              onChange={(next) => changeUnits((list) => list.map((u) => (u.id === next.id ? next : u)))}
-              onRemove={() => changeUnits((list) => list.filter((u) => u.id !== unit.id))}
+              onChange={changeUnit}
+              onRemove={() =>
+                changeSetup((s) => ({ ...s, units: s.units.filter((u) => u.id !== unit.id) }))
+              }
             />
           ))}
         </div>
 
-        <Button variant="secondary" size="sm" icon={IconPlus} onClick={() => changeUnits((list) => [...list, makeUnit()])}>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={IconPlus}
+          onClick={() => changeSetup((s) => ({ ...s, units: [...s.units, makeUnit()] }))}
+        >
           إضافة وحدة
         </Button>
 
@@ -229,12 +215,14 @@ export default function SchedulePage() {
 
       {!result ? (
         <EmptyState icon={IconRoster} title="لا يوجد جدول بعد">
-          عبّئ الوحدات أعلاه ثم اضغط «توليد الجدول» — يظهر الشهر كاملًا هنا فورًا.
+          عبّئ الوحدات أعلاه ثم اضغط «توليد الجدول» — تظهر الورقة هنا كما ستُطبع.
         </EmptyState>
       ) : (
         <Card>
           <CardHead
+            step="3"
             title={`جدول ${monthLabel}`}
+            hint="هذه هي الورقة كما ستُسلَّم: صفحة A4 واحدة."
             aside={
               <span className="b-sched__ok">
                 <IconCheck size={15} /> {result.total} يومًا
@@ -252,31 +240,21 @@ export default function SchedulePage() {
             ))}
           </div>
 
-          <div ref={printRef} className="b-sched__print" lang="ar" dir="rtl">
-            <div className="b-sched__hero">
-              <img src={textLogo} alt="شعار الشركة" className="b-sched__logo" />
-            </div>
-            <ArabicText as="h3" className="b-sched__printTitle">
-              {titleText} — {MONTHS_AR[month]}{" "}
-              <LtrText>{year}</LtrText>
-            </ArabicText>
-            <DataTable columns={SCHEDULE_COLUMNS} rows={rows} rowKey={(r) => r.id} />
-          </div>
+          <OfficialSheet
+            ref={sheetRef}
+            title={title}
+            office={info.officeName}
+            supervisor={info.supervisor.trim()}
+            columns={COLUMNS}
+            rows={result.rows}
+          />
 
-          <CardActions>
-            <Button icon={IconDownload} onClick={toExcel}>
-              تنزيل Excel
-            </Button>
-            <Button variant="secondary" icon={IconDownload} loading={exporting} onClick={toPdf}>
-              تنزيل PDF
-            </Button>
-          </CardActions>
-
-          {exportError && (
-            <Alert tone="error" title="لم يكتمل التصدير">
-              {exportError}
-            </Alert>
-          )}
+          <SheetDownloads
+            sheetRef={sheetRef}
+            filename={`جدول_دوام_${MONTHS_AR[month]}_${year}`}
+            info={info}
+            toExcel={toExcel}
+          />
         </Card>
       )}
     </div>
@@ -294,14 +272,10 @@ export default function SchedulePage() {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         tabs={[
-          {
-            id: "schedule",
-            label: "📅 إنشاء جدول",
-            content: scheduleContent,
-          },
+          { id: "schedule", label: "إنشاء جدول", content: scheduleContent },
           {
             id: "employees",
-            label: "👥 إدارة الموظفين",
+            label: "إدارة الموظفين",
             content: (
               <EmployeeManager
                 employees={employees}
@@ -313,7 +287,7 @@ export default function SchedulePage() {
           },
           {
             id: "offices",
-            label: "🏢 إدارة المكاتب",
+            label: "إدارة المكاتب",
             content: (
               <OfficeManager
                 offices={offices}

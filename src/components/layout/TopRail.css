@@ -76,3 +76,11 @@
   .b-rail__end { margin-inline-start: auto; }
   .b-rail__tab { flex: 1 0 auto; align-items: center; }
 }
+
+/* الهاتف: الأدوات الأربع كلها ظاهرة في سطر واحد دون تمرير */
+@media (max-width: 560px) {
+  .b-rail__nav { gap: 0; scrollbar-width: none; }
+  .b-rail__code { display: none; }
+  .b-rail__tab { padding-inline: 4px; }
+  .b-rail__tabName { font-size: 12px; }
+}

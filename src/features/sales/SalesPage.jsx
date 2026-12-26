@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import PageHeader from "../../components/layout/PageHeader";
 import { Card, CardHead, CardActions } from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
@@ -8,9 +8,9 @@ import DataTable from "../../components/ui/DataTable";
 import EmptyState from "../../components/ui/EmptyState";
 import StatStrip from "../../components/ui/StatStrip";
 import { DailyBars, PaymentDonut } from "../../components/ui/Charts";
-import { IconSales, IconDownload, IconChart } from "../../components/ui/Icons";
+import { IconSales, IconChart } from "../../components/ui/Icons";
 import {
-  parseAgentFopFile,
+  parseReportFiles,
   aggregateAgents,
   coveredMonths,
   dropDuplicateReports,
@@ -19,18 +19,13 @@ import {
   sameAgent,
   PAYMENT_COLUMNS,
 } from "../../lib/parsers";
-import { exportSheet, exportElementToPdf } from "../../lib/exporters";
 import { money } from "../../lib/format";
 import { getTool } from "../../data/tools";
+import SalesSheetCard from "./SalesSheetCard";
+import { salesSheet } from "./salesSheet";
 import "./SalesPage.css";
 
 const tool = getTool("sales");
-
-const COLUMNS = [
-  { id: "date", header: "التاريخ" },
-  ...PAYMENT_COLUMNS.map((c) => ({ id: c.id, header: c.label, kind: "money", tone: c.token })),
-  { id: "total", header: "المجموع", kind: "money", strong: true },
-];
 
 /** كل ما يستحق المراجعة قبل اعتماد التقرير. */
 function collectWarnings(unique, duplicates) {
@@ -58,14 +53,10 @@ export default function SalesPage() {
   const [agents, setAgents] = useState([]);
   const [problems, setProblems] = useState([]);
   const [warnings, setWarnings] = useState([]);
-  const [exportError, setExportError] = useState(null);
-  const [exporting, setExporting] = useState(false);
-  const printRef = useRef(null);
 
   const reset = () => {
     setProblems([]);
     setWarnings([]);
-    setExportError(null);
     setReport(null);
   };
 
@@ -79,61 +70,13 @@ export default function SalesPage() {
     setBusy(true);
     reset();
 
-    const parsed = [];
-    const failed = [];
-
-    for (const file of files) {
-      try {
-        parsed.push(await parseAgentFopFile(file));
-      } catch (err) {
-        failed.push(err.message);
-      }
-    }
-
+    const { reports, failed } = await parseReportFiles(files);
     setProblems(failed);
-    const { unique, duplicates } = dropDuplicateReports(parsed);
+    const { unique, duplicates } = dropDuplicateReports(reports);
     setAgents(unique);
     setWarnings(collectWarnings(unique, duplicates));
     if (unique.length) setReport(aggregateAgents(unique));
     setBusy(false);
-  };
-
-  const months = report ? coveredMonths(agents) : [];
-  const period = [...new Set([months[0]?.label, months.at(-1)?.label])].filter(Boolean).join(" – ");
-  const title = `تقرير المبيعات الفعلية — ${period}`;
-  const filename = `تقرير_المبيعات_${period.replace(/\s+/g, "_")}`;
-
-  const toExcel = () => {
-    const { rows, totals } = report;
-    setExportError(null);
-    try {
-      exportSheet({
-        filename,
-        sheetName: "المبيعات الفعلية",
-        colWidths: [14, 14, 14, 14, 14, 16],
-        merges: [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }],
-        aoa: [
-          [title],
-          ["التاريخ", "كاش", "صك", "وابس", "ادفعلي", "المجموع"],
-          ...rows.map((r) => [r.date, r.cash, r.check, r.wps, r.other, r.total]),
-          ["المجموع", totals.cash, totals.check, totals.wps, totals.other, totals.total],
-        ],
-      });
-    } catch (err) {
-      setExportError(err.message);
-    }
-  };
-
-  const toPdf = async () => {
-    setExporting(true);
-    setExportError(null);
-    try {
-      await exportElementToPdf(printRef.current, filename);
-    } catch (err) {
-      setExportError(err.message);
-    } finally {
-      setExporting(false);
-    }
   };
 
   return (
@@ -197,7 +140,7 @@ export default function SalesPage() {
 
           <Card>
             <CardHead
-              title={title}
+              title={salesSheet(report, agents).title}
               hint={`${agents.length} تقرير · ${report.rows.length} يوم عمل`}
             />
 
@@ -218,31 +161,9 @@ export default function SalesPage() {
               <PaymentDonut totals={report.totals} series={PAYMENT_COLUMNS} />
             </div>
 
-            <div ref={printRef} className="b-sales__print">
-              <h3 className="b-sales__printTitle">{title}</h3>
-              <DataTable
-                columns={COLUMNS}
-                rows={report.rows}
-                rowKey={(r) => r.key}
-                footer={{ date: "المجموع", ...report.totals }}
-              />
-            </div>
-
-            <CardActions>
-              <Button icon={IconDownload} onClick={toExcel}>
-                تنزيل Excel
-              </Button>
-              <Button variant="secondary" icon={IconDownload} loading={exporting} onClick={toPdf}>
-                تنزيل PDF
-              </Button>
-            </CardActions>
-
-            {exportError && (
-              <Alert tone="error" title="لم يكتمل التصدير">
-                {exportError}
-              </Alert>
-            )}
           </Card>
+
+          <SalesSheetCard report={report} agents={agents} step="2" />
 
           <Card>
             <CardHead title="مصدر الأرقام" hint="ما استُخرج من كل ملف قبل التجميع — للمراجعة السريعة." />

@@ -10,8 +10,7 @@
   .b-sales__charts { grid-template-columns: 1fr; }
 }
 
-.b-sales__print { background: #fff; }
-.b-sales__printTitle { font-size: var(--fs-md); color: var(--ink-900); margin-bottom: var(--sp-3); }
+.b-sales__info { margin-bottom: var(--sp-4); }
 
 .b-sales__note {
   margin-top: var(--sp-3);

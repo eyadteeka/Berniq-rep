@@ -26,12 +26,14 @@ export async function ensurePdfFontsReady() {
   });
 }
 
-/** يطبّق عائلة خط عربية صريحة على عنصر التصدير ونسخته */
+/** Arial هو خط نموذج المكتب؛ وما بعده بديل للأجهزة التي لا تحمله كالهواتف. */
+export const PDF_FONT_STACK = 'Arial, "Noto Sans Arabic", "Tajawal", sans-serif';
+
+/** يطبّق عائلة خط عربية صريحة على نسخة التصدير */
 export function applyPdfFontStack(element) {
   if (!element) return;
-  const stack = '"Tajawal", "Noto Sans Arabic", sans-serif';
-  element.style.fontFamily = stack;
+  element.style.fontFamily = PDF_FONT_STACK;
   element.querySelectorAll("*").forEach((node) => {
-    node.style.fontFamily = stack;
+    node.style.fontFamily = PDF_FONT_STACK;
   });
 }

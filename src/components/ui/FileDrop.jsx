@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { IconUpload, IconFile, IconTrash } from "./Icons";
 import "./FileDrop.css";
 
@@ -21,7 +21,6 @@ export default function FileDrop({
   disabled,
 }) {
   const inputId = useId();
-  const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [rejected, setRejected] = useState([]);
 
@@ -30,7 +29,14 @@ export default function FileDrop({
     const next = all.filter((f) => matchesAccept(f, accept));
     setRejected(all.filter((f) => !next.includes(f)).map((f) => f.name));
     if (!next.length) return;
-    onChange(multiple ? next : next.slice(0, 1));
+    if (!multiple) {
+      onChange(next.slice(0, 1));
+      return;
+    }
+    // الاختيار الثاني يضيف إلى الأول: ملفات الموظفين تصل عادة على دفعات.
+    const id = (f) => `${f.name}|${f.size}|${f.lastModified}`;
+    const have = new Set(files.map(id));
+    onChange([...files, ...next.filter((f) => !have.has(id(f)))]);
   };
 
   const onDrop = (e) => {
@@ -43,7 +49,6 @@ export default function FileDrop({
   const removeAt = (index) => {
     const next = files.filter((_, i) => i !== index);
     onChange(next);
-    if (inputRef.current) inputRef.current.value = "";
   };
 
   return (
@@ -60,16 +65,19 @@ export default function FileDrop({
       >
         <IconUpload size={24} />
         <span className="b-drop__label">{label}</span>
-        <span className="b-drop__cta">اسحب الملف هنا أو اضغط للاختيار</span>
+        <span className="b-drop__cta">{multiple ? "اسحب الملفات هنا أو اضغط للاختيار" : "اسحب الملف هنا أو اضغط للاختيار"}</span>
         <input
-          ref={inputRef}
           id={inputId}
           className="visually-hidden"
           type="file"
           accept={accept}
           multiple={multiple}
           disabled={disabled}
-          onChange={(e) => emit(e.target.files)}
+          onChange={(e) => {
+            emit(e.target.files);
+            // تفريغ القيمة يسمح باختيار الملف نفسه مرة أخرى بعد حذفه.
+            e.target.value = "";
+          }}
         />
       </label>
 

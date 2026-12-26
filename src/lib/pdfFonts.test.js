@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { applyPdfFontStack, ensurePdfFontsReady, PDF_ARABIC_FAMILIES } from "./pdfFonts";
+import {
+  applyPdfFontStack,
+  ensurePdfFontsReady,
+  PDF_ARABIC_FAMILIES,
+  PDF_FONT_STACK,
+} from "./pdfFonts";
 
 describe("ensurePdfFontsReady", () => {
   it("loads all configured Arabic font families", async () => {
@@ -39,8 +44,7 @@ describe("applyPdfFontStack", () => {
 
     applyPdfFontStack(root);
 
-    const stack = '"Tajawal", "Noto Sans Arabic", sans-serif';
-    expect(root.style.fontFamily).toBe(stack);
-    expect(child.style.fontFamily).toBe(stack);
+    expect(root.style.fontFamily).toBe(PDF_FONT_STACK);
+    expect(child.style.fontFamily).toBe(PDF_FONT_STACK);
   });
 });

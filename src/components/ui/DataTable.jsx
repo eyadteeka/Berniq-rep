@@ -20,11 +20,8 @@ export default function DataTable({ columns, rows, footer, caption, rowKey = (r,
     return value;
   };
 
-  const cellAlign = (col) => {
-    if (col.align) return col.align;
-    if (col.kind === "money") return "right";
-    return "left";
-  };
+  // الواجهة عربية: كل عمود يبدأ من اليمين، فيقع العنوان فوق قيمته.
+  const cellAlign = (col) => col.align ?? "right";
 
   return (
     <div className="b-table__scroll">

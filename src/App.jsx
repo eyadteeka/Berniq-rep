@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import TopRail from "./components/layout/TopRail";
 import HomePage from "./features/HomePage";
+import ClosePage from "./features/close/ClosePage";
 import SchedulePage from "./features/schedule/SchedulePage";
 import SalesPage from "./features/sales/SalesPage";
 import AnnualPage from "./features/annual/AnnualPage";
@@ -8,14 +9,39 @@ import { vendorsReady } from "./lib/vendors";
 import "./App.css";
 
 const VIEWS = {
+  home: HomePage,
+  close: ClosePage,
   schedule: SchedulePage,
   sales: SalesPage,
   annual: AnnualPage,
 };
 
+const viewFromHash = () => {
+  const id = window.location.hash.slice(1);
+  return Object.hasOwn(VIEWS, id) ? id : "home";
+};
+
+const navigate = (id) => {
+  window.location.hash = id;
+};
+
 export default function App() {
-  const [view, setView] = useState("home");
+  const [view, setView] = useState(viewFromHash);
+  // الصفحات التي فُتحت تبقى مركّبة (مخفية) حتى لا تضيع الملفات عند التنقّل.
+  const [opened, setOpened] = useState(() => new Set([viewFromHash()]));
   const [offline, setOffline] = useState(false);
+
+  // العنوان هو مصدر الصفحة الحالية، فيعمل زر الرجوع وتحديث الصفحة.
+  useEffect(() => {
+    const onHash = () => {
+      const next = viewFromHash();
+      setView(next);
+      setOpened((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   // المكتبات تُحمّل عبر <script> — نتحقّق مرة بعد الإقلاع.
   useEffect(() => {
@@ -23,15 +49,18 @@ export default function App() {
     return () => clearTimeout(id);
   }, []);
 
-  const Page = VIEWS[view];
-
   return (
     <div className="b-app">
-      <TopRail view={view} onNavigate={setView} offline={offline} />
+      <TopRail view={view} onNavigate={navigate} offline={offline} />
 
-      <main className="b-main" key={view}>
-        {view === "home" ? <HomePage onOpen={setView} /> : <Page />}
-      </main>
+      {Object.entries(VIEWS).map(
+        ([id, Page]) =>
+          opened.has(id) && (
+            <main className="b-main" key={id} hidden={id !== view}>
+              <Page onOpen={navigate} />
+            </main>
+          ),
+      )}
 
       <footer className="b-foot no-print">
         كل المعالجة تتم داخل المتصفح — لا يُرفع أي ملف إلى أي خادم.

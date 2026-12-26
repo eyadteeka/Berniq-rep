@@ -2,11 +2,16 @@ import { getXlsx, getJsPdf, getHtml2Canvas } from "./vendors";
 import { applyPdfFontStack, ensurePdfFontsReady } from "./pdfFonts";
 
 /** ينشئ مصنّف Excel بعرض RTL وأعمدة مضبوطة ثم ينزّله. */
-export function exportSheet({ filename, sheetName, aoa, colWidths, merges }) {
+export function exportSheet({ filename, sheetName, aoa, colWidths, merges, numberFormat }) {
   const XLSX = getXlsx();
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   if (colWidths) ws["!cols"] = colWidths.map((wch) => ({ wch }));
   if (merges) ws["!merges"] = merges;
+  if (numberFormat) {
+    Object.values(ws).forEach((cell) => {
+      if (cell?.t === "n") cell.z = numberFormat;
+    });
+  }
 
   const wb = XLSX.utils.book_new();
   wb.Workbook = { Views: [{ RTL: true }] };
@@ -14,33 +19,20 @@ export function exportSheet({ filename, sheetName, aoa, colWidths, merges }) {
   XLSX.writeFile(wb, `${filename}.xlsx`);
 }
 
-/**
- * يقسّم صورة طويلة إلى صفحات تنتهي عند حدود الصفوف، فلا يُقصّ سطر بين صفحتين.
- * breaks: مواضع مسموح القطع عندها. إن لم يوجد موضع داخل الصفحة نقطع عند نهايتها.
- */
-export function pageSlices(total, pageSize, breaks = []) {
-  const slices = [];
-  let start = 0;
-  while (total - start > 0.5) {
-    const limit = start + pageSize;
-    let end = total;
-    if (limit < total) {
-      const fits = breaks.filter((b) => b > start && b <= limit);
-      end = fits.length ? Math.max(...fits) : limit;
-    }
-    slices.push([start, end]);
-    start = end;
-  }
-  return slices;
+/** أكبر مقاس يسع الصورة داخل الصفحة مع حفظ نسبتها، متوسطًا أفقيًا. */
+export function fitToPage(width, height, pageW, pageH) {
+  const ratio = Math.min(pageW / width, pageH / height);
+  const w = width * ratio;
+  return { x: (pageW - w) / 2, y: 0, w, h: height * ratio };
 }
 
 /** عرض ثابت لنسخة التصدير حتى يخرج الملف نفسه من الهاتف والحاسوب. */
 const EXPORT_VIEWPORT = 1180;
 
 /**
- * يصوّر عنصر DOM ويحفظه PDF متعدّد الصفحات.
+ * يصوّر الورقة الرسمية ويحفظها PDF في صفحة A4 واحدة دائمًا.
  * العربية تُرسم عبر html2canvas بعد تحميل الخطوط — لا نستخدم jsPDF.text
- * لأنها لا تدعم Arabic shaping.
+ * لأنها لا تدعم Arabic shaping. هوامش الصفحة جزء من الورقة نفسها.
  */
 export async function exportElementToPdf(element, filename) {
   if (!element) throw new Error("لا يوجد محتوى للتصدير.");
@@ -49,49 +41,33 @@ export async function exportElementToPdf(element, filename) {
   const JsPDF = getJsPdf();
   await ensurePdfFontsReady();
 
-  // نسب مواضع نهايات الصفوف من ارتفاع العنصر، تُقاس على النسخة المصوَّرة نفسها.
-  let rowEnds = [];
-
   const canvas = await html2canvas(element, {
-    scale: 1.5,
+    scale: 2.5,
     backgroundColor: "#ffffff",
     useCORS: true,
     logging: false,
     windowWidth: Math.max(window.innerWidth, EXPORT_VIEWPORT),
-    onclone: (_doc, clonedEl) => {
-      applyPdfFontStack(clonedEl);
-      const box = clonedEl.getBoundingClientRect();
-      if (!box.height) return;
-      rowEnds = [...clonedEl.querySelectorAll("tr")].map(
-        (row) => (row.getBoundingClientRect().bottom - box.top) / box.height,
-      );
-    },
+    onclone: (_doc, clonedEl) => applyPdfFontStack(clonedEl),
   });
 
   const pdf = new JsPDF("p", "mm", "a4");
-  const margin = 10;
-  const imgW = pdf.internal.pageSize.getWidth() - margin * 2;
-  const pageH = pdf.internal.pageSize.getHeight() - margin * 2;
-  const pxPerMm = canvas.width / imgW;
-
-  const slices = pageSlices(
+  const { x, y, w, h } = fitToPage(
+    canvas.width,
     canvas.height,
-    Math.floor(pageH * pxPerMm),
-    rowEnds.map((ratio) => Math.round(ratio * canvas.height)),
+    pdf.internal.pageSize.getWidth(),
+    pdf.internal.pageSize.getHeight(),
   );
-
-  slices.forEach(([start, end], i) => {
-    const page = document.createElement("canvas");
-    page.width = canvas.width;
-    page.height = Math.ceil(end - start);
-    const ctx = page.getContext("2d");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, page.width, page.height);
-    ctx.drawImage(canvas, 0, -start);
-
-    if (i > 0) pdf.addPage();
-    pdf.addImage(page.toDataURL("image/png"), "PNG", margin, margin, imgW, page.height / pxPerMm);
-  });
-
+  pdf.addImage(canvas.toDataURL("image/png"), "PNG", x, y, w, h, undefined, "FAST");
   pdf.save(`${filename}.pdf`);
+}
+
+export function downloadText(filename, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

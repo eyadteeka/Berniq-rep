@@ -1,49 +1,52 @@
 import { describe, expect, it } from "vitest";
-import {
-  ARABIC_PDF_FIXTURES,
-  SCHEDULE_COLUMN_IDS,
-  SCHEDULE_EXCEL_HEADERS,
-} from "./scheduleFixtures";
-import { generateSchedule, makeUnit, validateUnits } from "./scheduleEngine";
+import { ROSTER_HEADERS, generateSchedule, makeUnit, validateUnits } from "./scheduleEngine";
 
-describe("Arabic PDF fixtures", () => {
-  it("contains required Arabic strings for PDF rendering verification", () => {
-    expect(ARABIC_PDF_FIXTURES.title).toBe("جدول دوام موظفي المطار – أغسطس 2026");
-    expect(ARABIC_PDF_FIXTURES.morningPeriod).toBe("الفترة الصباحية");
-    expect(ARABIC_PDF_FIXTURES.eveningPeriod).toBe("الفترة المسائية");
-    expect(ARABIC_PDF_FIXTURES.employees).toEqual(["مؤيد / أيمن", "جهاد السعداوي", "إياد تكة"]);
-  });
-
-  it("defines schedule column ids in expected order", () => {
-    expect(SCHEDULE_COLUMN_IDS).toEqual(["weekday", "date", "morning", "evening", "off"]);
-  });
-
-  it("exports flat Excel headers with Arabic and times", () => {
-    expect(SCHEDULE_EXCEL_HEADERS[2]).toContain("الفترة الصباحية");
-    expect(SCHEDULE_EXCEL_HEADERS[2]).toContain("8:00ص – 3:00م");
-    expect(SCHEDULE_EXCEL_HEADERS[3]).toContain("الفترة المسائية");
-  });
-});
-
-describe("schedule with Arabic employee names", () => {
+/** يحاكي نموذج المكتب المعتمد (نوفمبر 2026). */
+describe("roster matches the approved office form", () => {
   const units = [
-    makeUnit("مؤيد / أيمن", "morning"),
-    makeUnit("جهاد السعداوي", "evening"),
-    makeUnit("إياد تكة", "off"),
+    makeUnit("جهاد السعداوي", "morning"),
+    makeUnit("إياد تكة", "evening"),
+    makeUnit("أيمن علي / مؤيد سالم", "off"),
   ];
+  const { rows } = generateSchedule({ year: 2026, month: 10, units });
 
-  it("validates Arabic-named units", () => {
+  it("uses the headers of the form", () => {
+    expect(Object.values(ROSTER_HEADERS)).toEqual([
+      "اليوم",
+      "التاريخ",
+      "8:00ص - 3:00م",
+      "3:00م - 9:00م",
+      "OFF",
+    ]);
+  });
+
+  it("accepts Arabic names", () => {
     expect(validateUnits(units)).toEqual([]);
   });
 
-  it("preserves Arabic names in generated rows without mutation", () => {
-    const { rows } = generateSchedule({ year: 2026, month: 7, units });
-    const first = rows[0];
+  it("rotates day by day like the form", () => {
+    expect(rows).toHaveLength(30);
+    expect(rows[0]).toMatchObject({
+      weekday: "الأحد",
+      date: "01/11/2026",
+      morning: "جهاد السعداوي",
+      evening: "إياد تكة",
+      off: "أيمن / مؤيد",
+    });
+    expect(rows[1]).toMatchObject({
+      morning: "أيمن علي / مؤيد سالم",
+      evening: "جهاد السعداوي",
+      off: "إياد تكة",
+    });
+    expect(rows[29]).toMatchObject({ weekday: "الإثنين", morning: "إياد تكة", off: "جهاد السعداوي" });
+  });
 
-    expect(first.morning).toBe("مؤيد / أيمن");
-    expect(first.evening).toBe("جهاد السعداوي");
-    expect(first.off).toBe("إياد تكة");
-    expect(first.date).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
-    expect(first.weekday).toBeTruthy();
+  it("marks Fridays", () => {
+    expect(rows.filter((r) => r.isFriday).map((r) => r.date)).toEqual([
+      "06/11/2026",
+      "13/11/2026",
+      "20/11/2026",
+      "27/11/2026",
+    ]);
   });
 });
