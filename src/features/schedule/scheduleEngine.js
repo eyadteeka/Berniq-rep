@@ -25,7 +25,7 @@ export function makeUnit(label = "", shift = "off") {
   return { id: newId(), label, shift };
 }
 
-const splitNames = (label) => label.split("/").map((n) => n.trim()).filter(Boolean);
+export const splitNames = (label) => label.split("/").map((n) => n.trim()).filter(Boolean);
 
 /** أسماء مركّبة لا يصحّ أخذ كلمتها الأولى وحدها: «عبد السلام»، «أبو بكر». */
 const COMPOUND = new Set(["عبد", "أبو", "ابو", "بن", "أم", "ام"]);

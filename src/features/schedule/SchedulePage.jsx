@@ -7,7 +7,7 @@ import Alert from "../../components/ui/Alert";
 import EmptyState from "../../components/ui/EmptyState";
 import OfficialSheet from "../../components/ui/OfficialSheet";
 import { IconPlus, IconRoster, IconCheck } from "../../components/ui/Icons";
-import { exportSheet } from "../../lib/exporters";
+import { exportOfficialExcel } from "../../lib/officialWorkbook";
 import { MONTHS_AR, daysInMonth } from "../../lib/format";
 import { getTool } from "../../data/tools";
 import { useSheetInfo } from "../shared/useSheetInfo";
@@ -25,6 +25,7 @@ import {
   nextMonth,
   validateUnits,
 } from "./scheduleEngine";
+import { rosterSheets } from "./rosterWorkbook";
 import { useEmployees, useLastRoster, useOffices } from "./useScheduleData";
 import "./SchedulePage.css";
 
@@ -107,24 +108,17 @@ export default function SchedulePage() {
   };
 
   const toExcel = () =>
-    exportSheet({
-      filename: `جدول_دوام_${MONTHS_AR[month]}_${year}`,
-      sheetName: "الدوام",
-      colWidths: [10, 13, 30, 30, 20],
-      merges: [0, 1].map((r) => ({ s: { r, c: 0 }, e: { r, c: 4 } })),
-      aoa: [
-        [title],
-        [info.officeName],
-        [],
-        COLUMNS.map((c) => c.header),
-        // ملف Excel بلا ألوان، فتُكتب راحة صباح الجمعة نصًا.
-        ...result.rows.map((r) =>
-          COLUMNS.map((c) => (c.id === "morning" && r.isFriday ? `${r.morning} (OFF)` : r[c.id])),
-        ),
-        [],
-        [null, null, `إعداد مشرف : ${info.supervisor.trim()}`],
-      ],
-    });
+    exportOfficialExcel(
+      `جدول_دوام_${MONTHS_AR[month]}_${year}`,
+      rosterSheets({
+        year,
+        month,
+        units,
+        rows: result.rows,
+        office: info.officeName,
+        supervisor: info.supervisor.trim(),
+      }),
+    );
 
   const scheduleContent = (
     <div className="b-sched__tabs-content">

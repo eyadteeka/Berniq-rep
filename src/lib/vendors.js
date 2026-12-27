@@ -19,6 +19,13 @@ export function getXlsx() {
   return lib;
 }
 
+/** لكتابة ملفات Excel منسّقة؛ SheetJS أعلاه للقراءة. */
+export function getExcelJs() {
+  const lib = typeof window !== "undefined" ? window.ExcelJS : null;
+  if (!lib) throw MISSING("ExcelJS");
+  return lib;
+}
+
 export function getJsPdf() {
   const ns = typeof window !== "undefined" ? window.jspdf : null;
   if (!ns?.jsPDF) throw MISSING("jsPDF");
@@ -34,5 +41,7 @@ export function getHtml2Canvas() {
 /** هل كل المكتبات جاهزة؟ تُستخدم لعرض حالة "غير متصل". */
 export function vendorsReady() {
   if (typeof window === "undefined") return false;
-  return Boolean(window.pdfjsLib && window.XLSX && window.jspdf && window.html2canvas);
+  return Boolean(
+    window.pdfjsLib && window.XLSX && window.ExcelJS && window.jspdf && window.html2canvas,
+  );
 }

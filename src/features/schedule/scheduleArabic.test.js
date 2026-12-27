@@ -4,8 +4,8 @@ import { ROSTER_HEADERS, generateSchedule, makeUnit, validateUnits } from "./sch
 /** يحاكي نموذج المكتب المعتمد (نوفمبر 2026). */
 describe("roster matches the approved office form", () => {
   const units = [
-    makeUnit("جهاد السعداوي", "morning"),
-    makeUnit("إياد تكة", "evening"),
+    makeUnit("سالم عمر", "morning"),
+    makeUnit("علي حسن", "evening"),
     makeUnit("أيمن علي / مؤيد سالم", "off"),
   ];
   const { rows } = generateSchedule({ year: 2026, month: 10, units });
@@ -29,16 +29,16 @@ describe("roster matches the approved office form", () => {
     expect(rows[0]).toMatchObject({
       weekday: "الأحد",
       date: "01/11/2026",
-      morning: "جهاد السعداوي",
-      evening: "إياد تكة",
+      morning: "سالم عمر",
+      evening: "علي حسن",
       off: "أيمن / مؤيد",
     });
     expect(rows[1]).toMatchObject({
       morning: "أيمن علي / مؤيد سالم",
-      evening: "جهاد السعداوي",
-      off: "إياد تكة",
+      evening: "سالم عمر",
+      off: "علي حسن",
     });
-    expect(rows[29]).toMatchObject({ weekday: "الإثنين", morning: "إياد تكة", off: "جهاد السعداوي" });
+    expect(rows[29]).toMatchObject({ weekday: "الإثنين", morning: "علي حسن", off: "سالم عمر" });
   });
 
   it("marks Fridays", () => {

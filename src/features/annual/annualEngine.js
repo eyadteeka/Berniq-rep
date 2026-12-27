@@ -1,4 +1,6 @@
 import { getXlsx } from "../../lib/vendors";
+import { downloadBlob, XLSX_TYPE } from "../../lib/download";
+import { isXlsx, patchWorkbook } from "../../lib/xlsxPatch";
 import { readArrayBuffer } from "../../lib/pdfText";
 import { MONTH_KEYS, round2, toNumber } from "../../lib/format";
 import { dropDuplicateReports, reportsOverlap, sameAgent } from "../../lib/parsers";
@@ -176,8 +178,8 @@ export function applyMonthTotals({ template, monthIndex, entries }) {
   return { aoa, updates, preview, matched, unmatched, grand };
 }
 
-/** يعدّل الخلايا المتغيّرة داخل نسخة من المصنّف الأصلي، فتبقى بقية الأوراق والمعادلات. */
-export function buildUpdatedWorkbook({ template, updates }) {
+/** لملفات xls القديمة فقط: تبقى الأوراق والمعادلات وتضيع الألوان والحدود. */
+function rebuildOldWorkbook({ template, updates }) {
   const XLSX = getXlsx();
   const wb = XLSX.read(template.buffer, { type: "array", cellStyles: true, cellNF: true });
   const ws = wb.Sheets[template.sheetName];
@@ -197,9 +199,19 @@ export function buildUpdatedWorkbook({ template, updates }) {
     ws["!ref"] = XLSX.utils.encode_range(range);
   });
 
-  return wb;
+  return XLSX.write(wb, { type: "array", bookType: "xlsx" });
+}
+
+/** الملف الأصلي بعد تعديل الخلايا المتغيّرة فقط، بألوانه وتنسيقه. */
+export function buildUpdatedFile({ template, updates }) {
+  return isXlsx(template.buffer)
+    ? patchWorkbook(template.buffer, updates, { percentCol: template.percentCol })
+    : rebuildOldWorkbook({ template, updates });
 }
 
 export function downloadUpdatedTemplate({ template, updates, filename }) {
-  getXlsx().writeFile(buildUpdatedWorkbook({ template, updates }), `${filename}.xlsx`);
+  downloadBlob(
+    `${filename}.xlsx`,
+    new Blob([buildUpdatedFile({ template, updates })], { type: XLSX_TYPE }),
+  );
 }

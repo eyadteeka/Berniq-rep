@@ -4,7 +4,7 @@ import Button from "../../components/ui/Button";
 import Alert from "../../components/ui/Alert";
 import DataTable from "../../components/ui/DataTable";
 import { IconDownload, IconTrash, IconUpload } from "../../components/ui/Icons";
-import { downloadText } from "../../lib/exporters";
+import { downloadBlob } from "../../lib/download";
 import { formatDate } from "../../lib/format";
 import { archiveList, mergeArchives, readBackup, toBackup } from "./closeEngine";
 
@@ -85,7 +85,12 @@ export default function ArchiveCard({ archive, onSave }) {
           size="sm"
           icon={IconDownload}
           disabled={!months.length}
-          onClick={() => downloadText(`أرشيف_برنيق_${months[0].key}.json`, toBackup(archive))}
+          onClick={() =>
+            downloadBlob(
+              `أرشيف_برنيق_${months[0].key}.json`,
+              new Blob([toBackup(archive)], { type: "application/json" }),
+            )
+          }
         >
           نسخة احتياطية
         </Button>

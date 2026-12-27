@@ -1,23 +1,5 @@
-import { getXlsx, getJsPdf, getHtml2Canvas } from "./vendors";
+import { getJsPdf, getHtml2Canvas } from "./vendors";
 import { applyPdfFontStack, ensurePdfFontsReady } from "./pdfFonts";
-
-/** ينشئ مصنّف Excel بعرض RTL وأعمدة مضبوطة ثم ينزّله. */
-export function exportSheet({ filename, sheetName, aoa, colWidths, merges, numberFormat }) {
-  const XLSX = getXlsx();
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  if (colWidths) ws["!cols"] = colWidths.map((wch) => ({ wch }));
-  if (merges) ws["!merges"] = merges;
-  if (numberFormat) {
-    Object.values(ws).forEach((cell) => {
-      if (cell?.t === "n") cell.z = numberFormat;
-    });
-  }
-
-  const wb = XLSX.utils.book_new();
-  wb.Workbook = { Views: [{ RTL: true }] };
-  XLSX.utils.book_append_sheet(wb, ws, sheetName);
-  XLSX.writeFile(wb, `${filename}.xlsx`);
-}
 
 /** أكبر مقاس يسع الصورة داخل الصفحة مع حفظ نسبتها، متوسطًا أفقيًا. */
 export function fitToPage(width, height, pageW, pageH) {
@@ -59,15 +41,4 @@ export async function exportElementToPdf(element, filename) {
   );
   pdf.addImage(canvas.toDataURL("image/png"), "PNG", x, y, w, h, undefined, "FAST");
   pdf.save(`${filename}.pdf`);
-}
-
-export function downloadText(filename, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

@@ -42,6 +42,7 @@ export default function SalesSheetCard({ report, agents, step }) {
         toExcel={() =>
           exportSalesExcel({
             report,
+            agents,
             sheet,
             office: info.officeName,
             supervisor: info.supervisor.trim(),

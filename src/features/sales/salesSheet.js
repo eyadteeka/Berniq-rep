@@ -1,5 +1,12 @@
-import { exportSheet } from "../../lib/exporters";
-import { money } from "../../lib/format";
+import {
+  DATE,
+  FIRST_ROW,
+  MONEY,
+  PERCENT,
+  excelDate,
+  exportOfficialExcel,
+} from "../../lib/officialWorkbook";
+import { money, round2 } from "../../lib/format";
 import { PAYMENT_COLUMNS, coveredMonths } from "../../lib/parsers";
 
 export const SALES_COLUMNS = [
@@ -26,23 +33,78 @@ export function salesSheet(report, agents) {
   };
 }
 
-export function exportSalesExcel({ report, sheet, office, supervisor }) {
-  const line = (row) => SALES_COLUMNS.map(({ id }) => row[id]);
-  exportSheet({
-    filename: sheet.filename,
-    sheetName: "المبيعات الفعلية",
-    colWidths: [14, 14, 14, 14, 14, 16],
-    merges: [0, 1].map((r) => ({ s: { r, c: 0 }, e: { r, c: 5 } })),
-    numberFormat: "#,##0.00",
-    aoa: [
-      [sheet.title],
-      [office],
-      [],
-      SALES_COLUMNS.map((c) => c.header),
-      ...report.rows.map(line),
-      line({ date: "المجموع", ...report.totals }),
-      [],
-      [null, null, `إعداد مشرف : ${supervisor}`],
-    ],
+const sumOf = (list, pick) => round2(list.reduce((s, x) => s + pick(x), 0));
+
+/** ورقتان: المبيعات اليومية كما في PDF، ثم نصيب كل موظف. المجاميع معادلات حيّة. */
+export function salesSheets({ report, agents, sheet, office, supervisor }) {
+  const common = { office, supervisor };
+  const total = (col, count, result) => ({
+    formula: `SUM(${col}${FIRST_ROW}:${col}${FIRST_ROW + count - 1})`,
+    result,
   });
+  const ids = SALES_COLUMNS.slice(1).map((c) => c.id);
+
+  // من المعاملات نفسها لا من المجموع المطبوع، حتى يتطابق إجمالي الورقتين.
+  const people = agents.map((a) => ({
+    code: a.agentId ?? a.file,
+    days: a.days.length,
+    cash: sumOf(a.days, (d) => d.MMM),
+    check: sumOf(a.days, (d) => d.QQQ + d.MMR),
+    total: sumOf(a.days, (d) => d.total),
+  }));
+  const grand = sumOf(people, (p) => p.total);
+  const end = FIRST_ROW + people.length;
+
+  return [
+    {
+      ...common,
+      name: "المبيعات الفعلية",
+      title: sheet.title,
+      columns: SALES_COLUMNS.map((c, i) => ({
+        header: c.header,
+        width: i === 0 ? 17 : 16,
+        format: i === 0 ? DATE : MONEY,
+      })),
+      rows: report.rows.map((r) => [excelDate(r.key), ...ids.map((id) => round2(r[id]))]),
+      footer: [
+        "المجموع",
+        ...ids.map((id, i) => total("BCDEF"[i], report.rows.length, round2(report.totals[id]))),
+      ],
+    },
+    {
+      ...common,
+      name: "حسب الموظف",
+      title: `مبيعات الموظفين لشهر ${sheet.period}`,
+      columns: [
+        { header: "Sine Code", width: 18 },
+        { header: "أيام بمبيعات", width: 15 },
+        { header: "كاش", width: 17, format: MONEY },
+        { header: "صك", width: 17, format: MONEY },
+        { header: "الإجمالي", width: 18, format: MONEY },
+        { header: "النسبة", width: 12, format: PERCENT },
+      ],
+      rows: people.map((p, i) => [
+        p.code,
+        p.days,
+        p.cash,
+        p.check,
+        p.total,
+        {
+          formula: `IF($E$${end}=0,0,E${FIRST_ROW + i}/$E$${end})`,
+          result: grand ? p.total / grand : 0,
+        },
+      ]),
+      footer: [
+        "المجموع",
+        "",
+        total("C", people.length, sumOf(people, (p) => p.cash)),
+        total("D", people.length, sumOf(people, (p) => p.check)),
+        total("E", people.length, grand),
+        total("F", people.length, grand ? 1 : 0),
+      ],
+    },
+  ];
 }
+
+export const exportSalesExcel = (data) =>
+  exportOfficialExcel(data.sheet.filename, salesSheets(data));

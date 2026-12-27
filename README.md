@@ -37,4 +37,6 @@ npm run dev
 - `src/components/ui/OfficialSheet.jsx` — ورقة A4 المسلَّمة للإدارة.
 - `src/features/annual/annualEngine.js` — تحديث الملف السنوي.
 - `src/features/schedule/scheduleEngine.js` — دورة الدوام الثلاثية.
-- `src/lib/exporters.js` — تصدير Excel وPDF.
+- `src/lib/exporters.js` — تصدير PDF.
+- `src/lib/officialWorkbook.js` — ملفات Excel المنسّقة بشكل الورقة الرسمية.
+- `src/lib/xlsxPatch.js` — تعديل خلايا ملف Excel موجود دون المساس بتنسيقه.
