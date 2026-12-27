@@ -11,8 +11,8 @@ import { PAYMENT_COLUMNS, coveredMonths } from "../../lib/parsers";
 
 export const SALES_COLUMNS = [
   { id: "date", header: "التاريخ", width: "17%" },
-  ...PAYMENT_COLUMNS.map((c) => ({ id: c.id, header: c.label, width: "16%" })),
-  { id: "total", header: "المجموع", width: "19%" },
+  ...PAYMENT_COLUMNS.map((c) => ({ id: c.id, header: c.label, width: "16%", ltr: true })),
+  { id: "total", header: "المجموع", width: "19%", ltr: true },
 ];
 
 const asText = (row) =>
@@ -48,8 +48,8 @@ export function salesSheets({ report, agents, sheet, office, supervisor }) {
   const people = agents.map((a) => ({
     code: a.agentId ?? a.file,
     days: a.days.length,
-    cash: sumOf(a.days, (d) => d.MMM),
-    check: sumOf(a.days, (d) => d.QQQ + d.MMR),
+    cash: sumOf(a.days, (d) => d.cash),
+    check: sumOf(a.days, (d) => d.check),
     total: sumOf(a.days, (d) => d.total),
   }));
   const grand = sumOf(people, (p) => p.total);

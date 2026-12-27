@@ -180,8 +180,8 @@ export default function SalesPage() {
                 agentId: <span className="num">{a.agentId ?? "—"}</span>,
                 range: a.range ?? "—",
                 days: a.days.length,
-                cash: a.totals.MMM,
-                bank: a.totals.QQQ + a.totals.MMR,
+                cash: a.net.cash,
+                bank: a.net.check,
                 grand: a.totals.GRAND,
               }))}
               rowKey={(_, i) => i}
@@ -189,8 +189,8 @@ export default function SalesPage() {
                 agentId: "المجموع",
                 range: "",
                 days: "",
-                cash: agents.reduce((s, a) => s + a.totals.MMM, 0),
-                bank: agents.reduce((s, a) => s + a.totals.QQQ + a.totals.MMR, 0),
+                cash: agents.reduce((s, a) => s + a.net.cash, 0),
+                bank: agents.reduce((s, a) => s + a.net.check, 0),
                 grand: agents.reduce((s, a) => s + a.totals.GRAND, 0),
               }}
             />

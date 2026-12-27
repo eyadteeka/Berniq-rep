@@ -7,8 +7,9 @@ import "./OfficialSheet.css";
  * العنوان والمكتب يمينًا، الشعار وسطًا، جدول بحدود سوداء، ثم اسم المشرف.
  * ما يظهر هنا هو نفسه ما يخرج في PDF (صفحة A4 واحدة).
  *
- * columns: [{ id, header, width, red?, look? }]
+ * columns: [{ id, header, width, red?, look?, ltr? }]
  *   red: قيمة أو دالة (row) => boolean — look: "light" خط عادي، "large" خط أكبر
+ *   ltr: عمود أرقام، فتظهر إشارة السالب قبل الرقم لا بعده
  */
 export default function OfficialSheet({ ref, title, office, supervisor, columns, rows, footer }) {
   const isRed = (col, row) => (typeof col.red === "function" ? col.red(row) : Boolean(col.red));
@@ -44,7 +45,7 @@ export default function OfficialSheet({ ref, title, office, supervisor, columns,
             {rows.map((row) => (
               <tr key={row.id}>
                 {columns.map((c) => (
-                  <td key={c.id} className={`${isRed(c, row) ? "is-red" : ""} ${c.look ? `is-${c.look}` : ""}`}>
+                  <td key={c.id} className={`${isRed(c, row) ? "is-red" : ""} ${c.look ? `is-${c.look}` : ""} ${c.ltr ? "is-ltr" : ""}`}>
                     {row[c.id]}
                   </td>
                 ))}
@@ -55,7 +56,9 @@ export default function OfficialSheet({ ref, title, office, supervisor, columns,
             <tfoot>
               <tr>
                 {columns.map((c) => (
-                  <td key={c.id}>{footer[c.id]}</td>
+                  <td key={c.id} className={c.ltr ? "is-ltr" : undefined}>
+                    {footer[c.id]}
+                  </td>
                 ))}
               </tr>
             </tfoot>

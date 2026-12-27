@@ -17,6 +17,42 @@ export const FOP_LABEL = {
   MMR: "مسترجع",
 };
 
+/**
+ * المسترجع (MMR) لا يذكر طريقة الدفع، والقاعدة أنه يُخصم من الطريقة التي دُفع بها الحجز.
+ * نتتبّع رصيد كل حجز (RLOC) بترتيب الوقت: ما يكفي رصيده وحده لتغطية المسترجع هو
+ * طريقة الدفع الأصلية، وإن كفى الاثنان نأخذ البيعة التي تطابق المبلغ.
+ * ما لا يُعرف أصله تبقى طريقته null ولا يُخمَّن.
+ */
+function resolveRefunds(txns) {
+  const bookings = new Map();
+  const refunds = [];
+
+  [...txns]
+    .sort((a, b) => a.day.key - b.day.key || a.time.localeCompare(b.time))
+    .forEach(({ day, rloc, fop, amount }) => {
+      if (!fop) return;
+      if (!bookings.has(rloc)) bookings.set(rloc, { MMM: 0, QQQ: 0, sales: [] });
+      const booking = bookings.get(rloc);
+
+      if (fop !== "MMR") {
+        booking[fop] = round2(booking[fop] + amount);
+        booking.sales.push({ fop, amount });
+        return;
+      }
+      if (!amount) return;
+
+      let methods = amount < 0 ? ["MMM", "QQQ"].filter((m) => booking[m] >= -amount) : [];
+      if (methods.length > 1) {
+        methods = methods.filter((m) => booking.sales.some((s) => s.fop === m && s.amount === -amount));
+      }
+      const method = methods.length === 1 ? methods[0] : null;
+      if (method) booking[method] = round2(booking[method] + amount);
+      refunds.push({ key: day.key, date: day.display, rloc, amount, method });
+    });
+
+  return refunds;
+}
+
 export function parseAgentFopLines(lines) {
   const idLine = lines.find((l) => /AgentID/i.test(l));
   const agentId = idLine?.match(/AgentID:?\s*(\S+)/i)?.[1] ?? null;
@@ -26,6 +62,7 @@ export function parseAgentFopLines(lines) {
 
   const totals = { MMM: 0, MMR: 0, QQQ: 0, GRAND: 0 };
   const days = new Map();
+  const txns = [];
   let hasPerRowFop = false;
   let sawGrand = false;
   let sawFopTotal = false;
@@ -68,12 +105,25 @@ export function parseAgentFopLines(lines) {
     if (!day) return;
 
     if (!days.has(day.key)) {
-      days.set(day.key, { key: day.key, date: day.display, MMM: 0, MMR: 0, QQQ: 0, total: 0 });
+      days.set(day.key, { key: day.key, date: day.display, MMM: 0, MMR: 0, QQQ: 0, cash: 0, check: 0, total: 0 });
     }
     const bucket = days.get(day.key);
     if (fop) bucket[fop] += amount;
     bucket.total += amount;
+    txns.push({ day, time: t[1], rloc: t[2], fop, amount });
   });
+
+  // cash وcheck صافيان بعد خصم المسترجع في يوم الترجيع نفسه، وMMM وQQQ وMMR كما في التقرير.
+  days.forEach((d) => {
+    d.cash = d.MMM;
+    d.check = d.QQQ;
+  });
+  const refunds = resolveRefunds(txns);
+  refunds.forEach(({ key, method, amount }) => {
+    if (method) days.get(key)[method === "MMM" ? "cash" : "check"] += amount;
+  });
+  const refunded = (method) =>
+    refunds.reduce((s, r) => (r.method === method ? s + r.amount : s), 0);
 
   const dailyTotal = round2([...days.values()].reduce((s, d) => s + d.total, 0));
   const unassigned = round2(
@@ -88,6 +138,10 @@ export function parseAgentFopLines(lines) {
     agentId,
     range,
     totals,
+    /** المجموع المطبوع لكل طريقة بعد خصم المسترجع منها. */
+    net: { cash: round2(totals.MMM + refunded("MMM")), check: round2(totals.QQQ + refunded("QQQ")) },
+    /** مسترجعات لم تُعرف طريقة دفعها الأصلية: في المجموع، وليست في الكاش ولا الصك. */
+    unresolvedRefunds: refunds.filter((r) => !r.method),
     hasPerRowFop,
     /** مجموع المعاملات المقروءة — يُقارن بالمجموع المطبوع في التقرير. */
     dailyTotal,
@@ -156,6 +210,11 @@ export function reportWarnings(reports) {
     const who = r.file ?? r.agentId ?? "ملف غير معروف";
     const out = [];
     if (r.skipped > 0) out.push(`${who}: ${r.skipped} معاملة تعذّرت قراءة مبلغها ولم تُحسب.`);
+    r.unresolvedRefunds?.forEach(({ date, rloc, amount }) => {
+      out.push(
+        `${who}: مسترجع ${money(Math.abs(amount))} يوم ${date} (حجز ${rloc}) لم تُعرف طريقة دفعه الأصلية من التقرير. محسوب في المجموع، وغير مخصوم من الكاش ولا الصك.`,
+      );
+    });
     if (r.reportedTotal !== null && Math.abs(r.reportedTotal - r.dailyTotal) >= 0.01) {
       out.push(
         `${who}: مجموع المعاملات (${money(r.dailyTotal)}) لا يطابق المجموع المطبوع في التقرير (${money(r.reportedTotal)}).`,
@@ -208,8 +267,8 @@ export function aggregateAgents(agentResults) {
       salesDays.add(d.key);
       if (!days.has(d.key)) days.set(d.key, emptyDay(d.key, d.date));
       const row = days.get(d.key);
-      row.cash += d.MMM;
-      row.check += d.QQQ + d.MMR;
+      row.cash += d.cash;
+      row.check += d.check;
       row.total += d.total;
     });
   });

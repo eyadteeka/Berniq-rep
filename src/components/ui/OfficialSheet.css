@@ -51,6 +51,7 @@
 .b-sheet__table .is-red { color: #f00; }
 .b-sheet__table .is-light { font-weight: 400; }
 .b-sheet__table .is-large { font-size: 16px; }
+.b-sheet__table .is-ltr { direction: ltr; }
 
 .b-sheet__sign {
   margin-top: 32px;

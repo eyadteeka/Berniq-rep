@@ -62,6 +62,78 @@ describe("parseAgentFopLines", () => {
   });
 });
 
+describe("refunds (MMR)", () => {
+  const row = (date, time, rloc, amount, fop) =>
+    `${date} ${time} ${rloc} BNQ101 MJI-BEN OK LYD 0 ${amount} ${fop}`;
+  const totalsOf = (r) => {
+    const { cash, check, total } = aggregateAgents([r]).totals;
+    return { cash, check, total };
+  };
+
+  it("deducts a later refund from cash, on the refund day, when the booking was paid in cash", () => {
+    const r = report([
+      row("01/08/2026", "10:00:00", "AAA111", "1000", "MMM"),
+      row("01/08/2026", "11:00:00", "AAA111", "-1000", "MMM"),
+      row("01/08/2026", "12:00:00", "AAA111", "1000", "MMM"),
+      row("01/08/2026", "13:00:00", "BBB222", "300", "QQQ"),
+      row("02/08/2026", "09:00:00", "AAA111", "-1000", "MMR"),
+    ], [["MMM", "1000"], ["MMR", "-1000"], ["QQQ", "300"]]);
+    const { rows } = aggregateAgents([r]);
+    expect(rows[0]).toMatchObject({ cash: 1000, check: 300, total: 1300 });
+    expect(rows[1]).toMatchObject({ cash: -1000, check: 0, total: -1000 });
+    expect(r.net).toEqual({ cash: 0, check: 300 });
+    expect(reportWarnings([r])).toEqual([]);
+  });
+
+  it("shows the net when part of a sale is refunded the same day", () => {
+    const r = report([
+      row("01/08/2026", "10:00:00", "AAA111", "1000", "QQQ"),
+      row("01/08/2026", "11:00:00", "AAA111", "-500", "MMR"),
+    ]);
+    expect(totalsOf(r)).toEqual({ cash: 0, check: 500, total: 500 });
+  });
+
+  it("shows a plain zero when a day cancels out", () => {
+    const r = report([
+      txn("01/08/2026", "858", "QQQ"), txn("01/08/2026", "377.39", "QQQ"),
+      txn("01/08/2026", "858", "QQQ"), txn("01/08/2026", "377.39", "QQQ"),
+      txn("01/08/2026", "-858", "QQQ"), txn("01/08/2026", "-377.39", "QQQ"),
+      txn("01/08/2026", "-858", "QQQ"), txn("01/08/2026", "-377.39", "QQQ"),
+    ]);
+    expect(Object.is(aggregateAgents([r]).rows[0].check, 0)).toBe(true);
+  });
+
+  it("ignores a payment that was already voided", () => {
+    const r = report([
+      row("01/08/2026", "10:00:00", "AAA111", "400", "MMM"),
+      row("01/08/2026", "11:00:00", "AAA111", "-400", "MMM"),
+      row("01/08/2026", "12:00:00", "AAA111", "400", "QQQ"),
+      row("02/08/2026", "09:00:00", "AAA111", "-400", "MMR"),
+    ]);
+    expect(totalsOf(r)).toEqual({ cash: 0, check: 0, total: 0 });
+  });
+
+  it("uses the matching amount when a booking was paid both ways", () => {
+    const r = report([
+      row("01/08/2026", "10:00:00", "AAA111", "400", "MMM"),
+      row("01/08/2026", "10:00:00", "AAA111", "250", "QQQ"),
+      row("02/08/2026", "09:00:00", "AAA111", "-250", "MMR"),
+    ]);
+    expect(totalsOf(r)).toEqual({ cash: 400, check: 0, total: 400 });
+  });
+
+  it("warns instead of guessing when the original payment is unknown", () => {
+    const r = report([
+      row("01/08/2026", "10:00:00", "AAA111", "400", "MMM"),
+      row("02/08/2026", "09:00:00", "ZZZ999", "-150", "MMR"),
+    ]);
+    expect(totalsOf(r)).toEqual({ cash: 400, check: 0, total: 250 });
+    expect(reportWarnings([r])).toHaveLength(1);
+    expect(reportWarnings([r])[0]).toContain("ZZZ999");
+    expect(aggregateAgents([r]).missingFop).toEqual([]);
+  });
+});
+
 describe("combining reports", () => {
   const first = report([txn("01/08/2026", "0.1"), txn("01/08/2026", "0.2")]);
   const second = report([txn("20/08/2026", "10")]);

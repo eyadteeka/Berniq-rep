@@ -22,8 +22,8 @@ export function toNumber(value) {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** يزيل بقايا الفاصلة العائمة (0.1 + 0.2) قبل المقارنة أو التصدير. */
-export const round2 = (n) => Math.round((toNumber(n) + Number.EPSILON) * 100) / 100;
+/** يزيل بقايا الفاصلة العائمة (0.1 + 0.2) قبل المقارنة أو التصدير، و+ 0 يمنع ظهور «-0.00». */
+export const round2 = (n) => Math.round((toNumber(n) + Number.EPSILON) * 100) / 100 + 0;
 
 /** 1234.5 → "1,234.50" */
 export function money(n) {
