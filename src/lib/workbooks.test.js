@@ -92,7 +92,9 @@ describe("sales workbook", () => {
 
     expect(daily.getCell(FIRST_ROW, 1).value).toEqual(new Date(Date.UTC(2026, 7, 1)));
     expect(daily.getCell(FIRST_ROW, 2).value).toBe(1000.3);
-    expect(daily.getCell(FIRST_ROW + 2, 6)).toMatchObject({ formula: "SUM(F6:F7)", result: 1050.3 });
+    expect(daily.getCell(FIRST_ROW + 30, 1).value).toEqual(new Date(Date.UTC(2026, 7, 31)));
+    expect(daily.getCell(FIRST_ROW + 30, 6).value).toBe(0);
+    expect(daily.getCell(FIRST_ROW + 31, 6)).toMatchObject({ formula: "SUM(F6:F36)", result: 1050.3 });
     expect(people.getCell(FIRST_ROW + 2, 5)).toMatchObject({ formula: "SUM(E6:E7)", result: 1050.3 });
   });
 });

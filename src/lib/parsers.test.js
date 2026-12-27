@@ -81,6 +81,25 @@ describe("combining reports", () => {
     expect(aggregateAgents([first]).rows[0].cash).toBe(0.3);
   });
 
+  it("lists every day of the month, with zeros on days without sales", () => {
+    const { rows, salesDays, totals } = aggregateAgents([first, second]);
+    expect(rows).toHaveLength(31);
+    expect(rows[0]).toMatchObject({ date: "01/08/2026", total: 0.3 });
+    expect(rows[1]).toEqual({
+      key: 20260802, date: "02/08/2026", cash: 0, check: 0, wps: 0, other: 0, total: 0,
+    });
+    expect(rows[19]).toMatchObject({ date: "20/08/2026", total: 10 });
+    expect(rows[30].date).toBe("31/08/2026");
+    expect(salesDays).toBe(2);
+    expect(totals.total).toBe(10.3);
+  });
+
+  it("follows the length of each month, leap years included", () => {
+    const count = (date) => aggregateAgents([report([txn(date, "10")])]).rows.length;
+    expect(["05/02/2026", "05/02/2028", "05/09/2026"].map(count)).toEqual([28, 29, 30]);
+    expect(aggregateAgents([]).rows).toEqual([]);
+  });
+
   it("flags reports that have only some transactions without FOP", () => {
     const partial = report([txn("01/08/2026", "10"), txn("01/08/2026", "5", "")]);
     expect(aggregateAgents([partial]).missingFop).toEqual(["MRA01"]);

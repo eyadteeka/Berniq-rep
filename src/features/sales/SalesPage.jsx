@@ -88,7 +88,7 @@ export default function SalesPage() {
       />
 
       <Card>
-        <CardHead step="1" title="تقارير الموظفين" hint="Sales Report by Agent + FOP — ملف PDF لكل موظف. الأيام الخالية من المبيعات تُحذف تلقائيًا." />
+        <CardHead step="1" title="تقارير الموظفين" hint="Sales Report by Agent + FOP — ملف PDF لكل موظف. الجدول يعرض كل أيام الشهر، واليوم الخالي من المبيعات يظهر بصفر." />
         <FileDrop
           label="تقارير المبيعات (PDF)"
           multiple
@@ -141,7 +141,7 @@ export default function SalesPage() {
           <Card>
             <CardHead
               title={salesSheet(report, agents).title}
-              hint={`${agents.length} تقرير · ${report.rows.length} يوم عمل`}
+              hint={`${agents.length} تقرير · مبيعات في ${report.salesDays} من ${report.rows.length} يومًا`}
             />
 
             <StatStrip

@@ -1,5 +1,5 @@
 import { extractLinesFromFile } from "./pdfText";
-import { toNumber, parseDayKey, round2, money, MONTHS_AR } from "./format";
+import { toNumber, parseDayKey, round2, money, daysInMonth, pad2, MONTHS_AR } from "./format";
 
 /* ------------------------------------------------------------------ *
  * 1) Videcom — "Sales Report by Agent + FOP"                          *
@@ -188,24 +188,25 @@ export const PAYMENT_COLUMNS = [
 /* ------------------------------------------------------------------ *
  * 3) بناء تقرير المبيعات الفعلية من ملفات الموظفين (Videcom)          *
  *    يجمع القيم اليومية لكل الموظفين في جدول واحد بصيغة القالب.       *
+ *    الجدول يحوي كل أيام الشهر، واليوم الخالي من المبيعات يظهر بصفر.  *
  * ------------------------------------------------------------------ */
+
+const emptyDay = (key, date) => ({ key, date, cash: 0, check: 0, wps: 0, other: 0, total: 0 });
 
 export function aggregateAgents(agentResults) {
   const days = new Map();
+  coveredMonths(agentResults).forEach(({ year, index }) => {
+    for (let day = 1; day <= daysInMonth(year, index); day += 1) {
+      const key = year * 10000 + (index + 1) * 100 + day;
+      days.set(key, emptyDay(key, `${pad2(day)}/${pad2(index + 1)}/${year}`));
+    }
+  });
 
+  const salesDays = new Set();
   agentResults.forEach((agent) => {
     agent.days.forEach((d) => {
-      if (!days.has(d.key)) {
-        days.set(d.key, {
-          key: d.key,
-          date: d.date,
-          cash: 0,
-          check: 0,
-          wps: 0,
-          other: 0,
-          total: 0,
-        });
-      }
+      salesDays.add(d.key);
+      if (!days.has(d.key)) days.set(d.key, emptyDay(d.key, d.date));
       const row = days.get(d.key);
       row.cash += d.MMM;
       row.check += d.QQQ + d.MMR;
@@ -240,6 +241,8 @@ export function aggregateAgents(agentResults) {
 
   return {
     rows,
+    /** عدد الأيام التي فيها معاملات؛ الصفوف تشمل كل أيام الشهر. */
+    salesDays: salesDays.size,
     totals,
     missingFop,
     resolvedPaymentSplit: missingFop.length === 0,

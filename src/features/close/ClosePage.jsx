@@ -208,7 +208,7 @@ export default function ClosePage() {
           <CardHead
             step="2"
             title={month ? `فحص ${month.label}` : "نتيجة الفحص"}
-            hint={`${review.agents.length} تقرير مقروء · ${review.report.rows.length} يوم عمل`}
+            hint={`${review.agents.length} تقرير مقروء · مبيعات في ${review.report.salesDays} من ${review.report.rows.length} يومًا`}
           />
 
           {blocked && (
