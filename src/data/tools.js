@@ -36,9 +36,9 @@ export const TOOLS = [
     id: "annual",
     code: "ANNL",
     name: "التتبّع السنوي",
-    tagline: "تحديث عمود الشهر في الملف الشامل",
+    tagline: "مبيعات كل موظف طوال السنة",
     description:
-      "يقرأ AgentID من كل تقرير، يطابقه بـ Sine Code، ويعيد حساب TOTAL والنسبة المئوية.",
+      "يجمع التقارير اليومية والشهرية في جدول سنوي محفوظ، بإجمالي كل موظف ونسبته، وينبّهك عند اختلاف قيمة.",
     icon: IconLedger,
     input: "Excel + PDF",
   },

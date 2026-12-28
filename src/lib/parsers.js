@@ -201,8 +201,15 @@ export function reportsOverlap(a, b) {
   return b.days.some((d) => keys.has(d.key));
 }
 
+/**
+ * مفتاح مطابقة الموظف: Videcom يكتب AgentID مثل «1234ab»، والملف السنوي يكتبه «1234AB/GS».
+ * اللاحقة بعد الشرطة رمز الصلاحية لا جزء من هوية الموظف.
+ */
+export const codeKey = (code) =>
+  String(code ?? "").trim().toLowerCase().replace(/\s*\/\s*[a-z]{2}$/, "");
+
 export const sameAgent = (a, b) =>
-  Boolean(a.agentId && b.agentId) && a.agentId.toLowerCase() === b.agentId.toLowerCase();
+  Boolean(a.agentId && b.agentId) && codeKey(a.agentId) === codeKey(b.agentId);
 
 /** ملاحظات على سلامة أرقام كل ملف: فرق عن المجموع المطبوع أو أسطر لم تُقرأ. */
 export function reportWarnings(reports) {

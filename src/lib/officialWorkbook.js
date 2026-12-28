@@ -44,7 +44,8 @@ function logoColumn(widths) {
  *   name, title, office, supervisor,
  *   columns: [{ header, width, format?, red?, light?, large? }],
  *   rows:   [[قيمة أو { value, red }]],
- *   footer: [قيمة] اختياري
+ *   footer: [قيمة] اختياري,
+ *   wide: صفحة بالعرض من اليسار إلى اليمين مع تظليل الرأس والمجموع، كالملف السنوي
  * }
  * الخلية { formula, result } معادلة مع قيمتها المحسوبة. رقم أول صف بيانات: FIRST_ROW.
  */
@@ -54,10 +55,10 @@ function addSheet(wb, sheet, logo) {
   const { columns, rows, footer } = sheet;
   const last = columns.length;
   const ws = wb.addWorksheet(sheet.name, {
-    views: [{ rightToLeft: true, showGridLines: false, state: "frozen", ySplit: HEADER_ROW }],
+    views: [{ rightToLeft: !sheet.wide, showGridLines: false, state: "frozen", ySplit: HEADER_ROW }],
     pageSetup: {
       paperSize: 9,
-      orientation: "portrait",
+      orientation: sheet.wide ? "landscape" : "portrait",
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 1,
@@ -101,6 +102,9 @@ function addSheet(wb, sheet, logo) {
     };
     cell.alignment = CENTER;
     cell.border = BORDER;
+    if (sheet.wide && (header || total)) {
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: header ? "FFDBDBDB" : "FFDEEAF6" } };
+    }
     if (column.format && !header) cell.numFmt = column.format;
   };
 

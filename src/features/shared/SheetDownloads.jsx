@@ -6,7 +6,7 @@ import { IconDownload } from "../../components/ui/Icons";
 import { exportElementToPdf } from "../../lib/exporters";
 
 /** زرّا تنزيل الورقة الرسمية. لا تُنزَّل ورقة ناقصة المكتب أو المشرف. */
-export default function SheetDownloads({ sheetRef, filename, info, toExcel }) {
+export default function SheetDownloads({ sheetRef, filename, info, toExcel, landscape }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -34,7 +34,7 @@ export default function SheetDownloads({ sheetRef, filename, info, toExcel }) {
           icon={IconDownload}
           loading={busy}
           disabled={missing.length > 0}
-          onClick={() => run(() => exportElementToPdf(sheetRef.current, filename))}
+          onClick={() => run(() => exportElementToPdf(sheetRef.current, filename, { landscape }))}
         >
           تنزيل PDF
         </Button>

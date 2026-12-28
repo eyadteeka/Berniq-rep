@@ -12,11 +12,11 @@ export function fitToPage(width, height, pageW, pageH) {
 const EXPORT_VIEWPORT = 1180;
 
 /**
- * يصوّر الورقة الرسمية ويحفظها PDF في صفحة A4 واحدة دائمًا.
+ * يصوّر الورقة الرسمية ويحفظها PDF في صفحة A4 واحدة دائمًا (بالعرض عند landscape).
  * العربية تُرسم عبر html2canvas بعد تحميل الخطوط — لا نستخدم jsPDF.text
  * لأنها لا تدعم Arabic shaping. هوامش الصفحة جزء من الورقة نفسها.
  */
-export async function exportElementToPdf(element, filename) {
+export async function exportElementToPdf(element, filename, { landscape = false } = {}) {
   if (!element) throw new Error("لا يوجد محتوى للتصدير.");
 
   const html2canvas = getHtml2Canvas();
@@ -32,7 +32,7 @@ export async function exportElementToPdf(element, filename) {
     onclone: (_doc, clonedEl) => applyPdfFontStack(clonedEl),
   });
 
-  const pdf = new JsPDF("p", "mm", "a4");
+  const pdf = new JsPDF(landscape ? "l" : "p", "mm", "a4");
   const { x, y, w, h } = fitToPage(
     canvas.width,
     canvas.height,

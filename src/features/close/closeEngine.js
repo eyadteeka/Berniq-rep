@@ -1,6 +1,7 @@
 import { MONTHS_AR, money, pad2, round2, toNumber } from "../../lib/format";
 import {
   aggregateAgents,
+  codeKey,
   coveredMonths,
   dropDuplicateReports,
   reportWarnings,
@@ -9,7 +10,7 @@ import { parseJson } from "../../lib/storage";
 import { buildEntries } from "../annual/annualEngine";
 
 const monthKey = (year, index) => `${year}-${pad2(index + 1)}`;
-const sameCode = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const sameCode = (a, b) => codeKey(a) === codeKey(b);
 
 /** السنوات المذكورة في اسم الملف السنوي أو فوق صف العناوين. */
 function templateYears(template, fileName) {
@@ -197,7 +198,7 @@ export function compareMonth({ review, archive, template }) {
   const people = new Map();
   const add = (list, field) =>
     list?.forEach((a) => {
-      const id = a.code.trim().toLowerCase();
+      const id = codeKey(a.code);
       const row = people.get(id) ?? { code: a.code, name: a.name, now: 0, previous: 0, lastYear: 0 };
       row[field] = a.total;
       people.set(id, row);

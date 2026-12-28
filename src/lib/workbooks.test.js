@@ -6,6 +6,10 @@ import { columnName, isXlsx, patchWorkbook } from "./xlsxPatch";
 import { rosterSheets } from "../features/schedule/rosterWorkbook";
 import { generateSchedule, makeUnit } from "../features/schedule/scheduleEngine";
 import { salesSheet, salesSheets } from "../features/sales/salesSheet";
+import { annualWorkbookSheet } from "../features/annual/annualSheet";
+import { parseAnnualSheet } from "../features/annual/annualEngine";
+import { emptyLedger, partsFromTemplate, syncParts, templateYear, yearTable } from "../features/annual/ledger";
+import { MONTH_KEYS } from "./format";
 import { aggregateAgents, parseAgentFopLines } from "./parsers";
 
 // jsdom يستبدل Uint8Array بنسخته، فلا تتعرّف fflate على مخرجات TextEncoder. المتصفح نوع واحد.
@@ -175,5 +179,38 @@ describe("patchWorkbook", () => {
     expect(isXlsx((await original()).buffer)).toBe(true);
     expect(isXlsx(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer)).toBe(false);
     expect([0, 25, 26, 701, 702].map(columnName)).toEqual(["A", "Z", "AA", "ZZ", "AAA"]);
+  });
+});
+
+describe("annual workbook", () => {
+  it("is editable, one landscape page, and can be imported back unchanged", async () => {
+    const template = parseAnnualSheet([
+      ["Name", "Sine Code", ...MONTH_KEYS, "TOTAL", "%"],
+      ["Ali", "1234AB/GS", 100.25, ...Array(10).fill(null), 50, 0, 0],
+      ["Sara", "5678SA/GS", 300, ...Array(11).fill(null), 0, 0],
+    ]);
+    const { parts, people } = partsFromTemplate(template, 2026, "a.xlsx");
+    const { ledger } = syncParts(emptyLedger(), parts, { 2026: people });
+    const data = { table: yearTable(ledger, 2026), year: 2026, office: "المكتب", supervisor: "مشرف" };
+    const wb = await reopen(await buildOfficialWorkbook([annualWorkbookSheet(data)], PNG).xlsx.writeBuffer());
+    const ws = wb.worksheets[0];
+
+    expect(ws.pageSetup).toMatchObject({ paperSize: 9, orientation: "landscape", fitToWidth: 1, fitToHeight: 1 });
+    expect(ws.getCell("C6").value).toBe(100.25);
+    expect(ws.getCell("D6").value).toBeNull();
+    expect(ws.getCell("O6").value).toEqual({ formula: "SUM(C6:N6)", result: 150.25 });
+    // المجموع يشمل كل الموظفين في كل الأشهر.
+    expect(ws.getCell("N8").value).toEqual({ formula: "SUM(N6:N7)", result: 50 });
+    expect(ws.getCell("P7").value.formula).toBe("IF($O$8=0,0,O7/$O$8)");
+
+    const aoa = [];
+    ws.eachRow({ includeEmpty: true }, (row, r) => {
+      aoa[r - 1] = Array.from({ length: 16 }, (_, c) => row.getCell(c + 1).value);
+    });
+    const back = parseAnnualSheet(aoa);
+    expect(templateYear(back)).toBe(2026);
+    expect(back.missingCode).toEqual([]);
+    const again = syncParts(ledger, partsFromTemplate(back, 2026, "b.xlsx").parts);
+    expect(again).toMatchObject({ added: [], same: 3, conflicts: 0 });
   });
 });

@@ -60,3 +60,11 @@
   font-size: 15px;
   font-weight: 700;
 }
+
+/* A4 بالعرض: ستة عشر عمودًا للتقرير السنوي */
+.b-sheet.is-wide { width: 1123px; min-height: 794px; padding: 36px 28px; }
+.is-wide .b-sheet__table { font-size: 10.5px; }
+.is-wide .b-sheet__table th,
+.is-wide .b-sheet__table td { height: 26px; padding: 1px 2px; }
+.is-wide .b-sheet__table th { background: #dbdbdb; }
+.is-wide .b-sheet__table tfoot td { background: #deeaf6; }

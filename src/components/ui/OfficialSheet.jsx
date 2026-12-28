@@ -10,13 +10,14 @@ import "./OfficialSheet.css";
  * columns: [{ id, header, width, red?, look?, ltr? }]
  *   red: قيمة أو دالة (row) => boolean — look: "light" خط عادي، "large" خط أكبر
  *   ltr: عمود أرقام، فتظهر إشارة السالب قبل الرقم لا بعده
+ * wide: صفحة بالعرض وجدول من اليسار إلى اليمين، كالملف السنوي.
  */
-export default function OfficialSheet({ ref, title, office, supervisor, columns, rows, footer }) {
+export default function OfficialSheet({ ref, title, office, supervisor, columns, rows, footer, wide }) {
   const isRed = (col, row) => (typeof col.red === "function" ? col.red(row) : Boolean(col.red));
 
   return (
     <div className="b-sheet__frame" tabIndex={0} role="region" aria-label={`معاينة: ${title}`}>
-      <div ref={ref} className="b-sheet" lang="ar" dir="rtl">
+      <div ref={ref} className={`b-sheet${wide ? " is-wide" : ""}`} lang="ar" dir="rtl">
         <header className="b-sheet__head">
           <div className="b-sheet__titles">
             <p className="b-sheet__title">{title}</p>
@@ -26,7 +27,7 @@ export default function OfficialSheet({ ref, title, office, supervisor, columns,
           <span />
         </header>
 
-        <table className="b-sheet__table">
+        <table className="b-sheet__table" dir={wide ? "ltr" : undefined}>
           <colgroup>
             {columns.map((c) => (
               <col key={c.id} style={{ width: c.width }} />

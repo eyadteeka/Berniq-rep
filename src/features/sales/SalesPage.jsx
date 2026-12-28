@@ -22,6 +22,8 @@ import {
 import { money } from "../../lib/format";
 import { getTool } from "../../data/tools";
 import SalesSheetCard from "./SalesSheetCard";
+import LedgerSync from "../annual/LedgerSync";
+import { useLedgerSync } from "../annual/useLedger";
 import { salesSheet } from "./salesSheet";
 import "./SalesPage.css";
 
@@ -54,7 +56,10 @@ export default function SalesPage() {
   const [problems, setProblems] = useState([]);
   const [warnings, setWarnings] = useState([]);
 
+  const sync = useLedgerSync();
+
   const reset = () => {
+    sync.clear();
     setProblems([]);
     setWarnings([]);
     setReport(null);
@@ -76,6 +81,7 @@ export default function SalesPage() {
     setAgents(unique);
     setWarnings(collectWarnings(unique, duplicates));
     if (unique.length) setReport(aggregateAgents(unique));
+    sync.addReports(unique);
     setBusy(false);
   };
 
@@ -112,6 +118,8 @@ export default function SalesPage() {
           </Alert>
         )}
       </Card>
+
+      <LedgerSync sync={sync} />
 
       {!report ? (
         <EmptyState icon={IconChart} title="لم يُجمَّع أي تقرير بعد">

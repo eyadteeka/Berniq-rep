@@ -1,7 +1,100 @@
-.b-annual__grid { max-width: 240px; margin-bottom: var(--sp-4); }
-.b-annual__list { margin: 0; padding-inline-start: 18px; }
+.b-annual__files {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--sp-5);
+}
+@media (max-width: 780px) {
+  .b-annual__files { grid-template-columns: 1fr; }
+}
+
+.b-annual__list { margin: 0 0 var(--sp-2); padding-inline-start: 18px; }
+.b-annual__info { margin-bottom: var(--sp-4); }
 .b-annual__legend {
   margin-top: var(--sp-3);
   font-size: var(--fs-xs);
   color: var(--text-muted);
 }
+.b-annual__key {
+  display: inline-block;
+  width: 12px; height: 12px;
+  margin-inline: var(--sp-2) 2px;
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+
+.b-annual__person {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  align-items: end;
+  gap: var(--sp-3);
+  max-width: 640px;
+  margin-top: var(--sp-5);
+}
+
+/* ---------- التضارب ---------- */
+.b-annual__conflicts { display: grid; gap: var(--sp-3); margin-top: var(--sp-3); }
+.b-annual__conflict {
+  padding: var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+}
+.b-annual__conflict h3 { font-size: var(--fs-md); }
+.b-annual__file { margin-top: var(--sp-1); color: var(--text-muted); }
+.b-annual__days { margin: var(--sp-3) 0; border-collapse: collapse; }
+.b-annual__days th,
+.b-annual__days td {
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.b-annual__choices { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0 var(--sp-3); }
+.b-annual__manual { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-2); }
+
+/* ---------- الجدول القابل للتعديل ---------- */
+.b-ledger { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
+.b-ledger table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
+.b-ledger th,
+.b-ledger td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+.b-ledger thead th,
+.b-ledger tfoot :is(th, td) { background: var(--surface-sunk); font-weight: 700; }
+.b-ledger tfoot :is(th, td) { border-bottom: none; }
+/* الاسم يبقى ظاهرًا عند التمرير بين الأشهر */
+.b-ledger :is(thead, tbody, tfoot) th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; }
+.b-ledger tbody th { background: var(--surface); }
+/* .num العامة inline-block، وهي هنا على خلايا الجدول نفسها */
+.b-ledger td.num { display: table-cell; }
+.b-ledger .is-strong { font-weight: 700; }
+
+.b-ledger__input {
+  width: 92px;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-family: var(--font-data);
+  text-align: right;
+}
+.b-ledger__input.is-name { width: 130px; font-family: inherit; font-weight: 700; }
+.b-ledger__input:hover { border-color: var(--line-strong); }
+.b-ledger__input:focus { outline: none; border-color: var(--magenta-500); background: var(--surface); box-shadow: var(--sh-focus); }
+.is-manual { background: var(--magenta-100); }
+.is-waiting { background: var(--warn-bg); box-shadow: inset 0 0 0 1px var(--warn); }
+.b-ledger__input.is-invalid { border-color: var(--danger); background: var(--danger-bg); }
+
+.b-ledger__remove {
+  display: grid; place-items: center;
+  width: 30px; height: 30px;
+  border: none; border-radius: var(--r-sm);
+  background: transparent; color: var(--silver-600);
+  cursor: pointer;
+}
+.b-ledger__remove:hover { background: var(--danger-bg); color: var(--danger); }

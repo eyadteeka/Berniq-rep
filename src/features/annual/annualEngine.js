@@ -3,7 +3,7 @@ import { downloadBlob, XLSX_TYPE } from "../../lib/download";
 import { isXlsx, patchWorkbook } from "../../lib/xlsxPatch";
 import { readArrayBuffer } from "../../lib/pdfText";
 import { MONTH_KEYS, round2, toNumber } from "../../lib/format";
-import { dropDuplicateReports, reportsOverlap, sameAgent } from "../../lib/parsers";
+import { codeKey, dropDuplicateReports, reportsOverlap, sameAgent } from "../../lib/parsers";
 
 const TOTAL_LABEL = /^(grand\s*)?total:?$|^(ال)?مجموع|^(ال)?إجمالي/i;
 const isTotalLabel = (cell) => TOTAL_LABEL.test(String(cell ?? "").trim());
@@ -137,9 +137,7 @@ export function applyMonthTotals({ template, monthIndex, entries }) {
   const unmatched = [];
 
   entries.forEach((entry) => {
-    const target = employees.find(
-      (e) => e.code.toLowerCase() === String(entry.code).trim().toLowerCase(),
-    );
+    const target = employees.find((e) => codeKey(e.code) === codeKey(entry.code));
     if (!target) {
       unmatched.push(entry);
       return;

@@ -17,6 +17,8 @@ import {
   downloadUpdatedTemplate,
   readAnnualTemplate,
 } from "../annual/annualEngine";
+import LedgerSync from "../annual/LedgerSync";
+import { useLedgerSync } from "../annual/useLedger";
 import SalesSheetCard from "../sales/SalesSheetCard";
 import { useSheetInfo } from "../shared/useSheetInfo";
 import ArchiveCard from "./ArchiveCard";
@@ -74,7 +76,10 @@ export default function ClosePage() {
   const [archive, saveArchive] = useStored("month_archive", parseArchive);
   const info = useSheetInfo();
 
+  const sync = useLedgerSync();
+
   const reset = () => {
+    sync.clear();
     setChecked(null);
     setAccepted(false);
     setMessage(null);
@@ -105,6 +110,7 @@ export default function ClosePage() {
       expected: archiveList(archive)[0]?.agents ?? [],
     });
     setChecked({ review, template });
+    sync.addReports(reports);
     setBusy(false);
   };
 
@@ -265,6 +271,8 @@ export default function ClosePage() {
           )}
         </Card>
       )}
+
+      <LedgerSync sync={sync} />
 
       {ready && (
         <>

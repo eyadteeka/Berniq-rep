@@ -54,6 +54,9 @@ export function useStored(key, parse) {
   return [value, (next) => writeStored(key, next)];
 }
 
+/** تعديل على آخر قيمة محفوظة، للعمليات التي تنتظر قراءة ملفات قبل الحفظ. */
+export const updateStored = (key, parse, fn) => writeStored(key, fn(readStored(key, parse)));
+
 /** JSON.parse لا يرمي خطأ: المحتوى التالف يُعامل كأنه غير موجود. */
 export function parseJson(raw) {
   try {

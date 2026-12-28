@@ -1,88 +1,164 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import PageHeader from "../../components/layout/PageHeader";
 import { Card, CardHead, CardActions } from "../../components/ui/Card";
-import { Field, Select } from "../../components/ui/Field";
+import { Field, FieldRow, Select, TextInput } from "../../components/ui/Field";
 import Button from "../../components/ui/Button";
 import Alert from "../../components/ui/Alert";
 import FileDrop from "../../components/ui/FileDrop";
-import DataTable from "../../components/ui/DataTable";
 import EmptyState from "../../components/ui/EmptyState";
-import { IconLedger, IconDownload } from "../../components/ui/Icons";
-import { parseReportFiles, reportWarnings } from "../../lib/parsers";
-import {
-  readAnnualTemplate,
-  applyMonthTotals,
-  buildEntries,
-  downloadUpdatedTemplate,
-} from "./annualEngine";
-import { MONTHS_AR, percent, money } from "../../lib/format";
+import OfficialSheet from "../../components/ui/OfficialSheet";
+import { IconDownload, IconLedger, IconUpload } from "../../components/ui/Icons";
+import { codeKey, parseReportFiles, reportWarnings } from "../../lib/parsers";
+import { downloadBlob } from "../../lib/download";
+import { useStored } from "../../lib/storage";
 import { getTool } from "../../data/tools";
+import { parseArchive } from "../close/closeEngine";
+import SheetDownloads from "../shared/SheetDownloads";
+import SheetInfoFields from "../shared/SheetInfoFields";
+import { useSheetInfo } from "../shared/useSheetInfo";
+import AnnualTable from "./AnnualTable";
+import LedgerSync from "./LedgerSync";
+import { readAnnualTemplate } from "./annualEngine";
+import {
+  ANNUAL_COLUMNS,
+  annualFilename,
+  annualSheet,
+  annualTitle,
+  exportAnnualExcel,
+} from "./annualSheet";
+import {
+  addPerson,
+  editCell,
+  partsFromArchive,
+  partsFromTemplate,
+  readLedgerBackup,
+  removePerson,
+  renamePerson,
+  templateYear,
+  toLedgerBackup,
+  yearTable,
+} from "./ledger";
+import { useLedger, useLedgerSync } from "./useLedger";
 import "./AnnualPage.css";
 
 const tool = getTool("annual");
+const THIS_YEAR = new Date().getFullYear();
+
+function AddPerson({ onAdd, taken }) {
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const exists = taken.has(codeKey(code));
+
+  return (
+    <form
+      className="b-annual__person"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onAdd({ code: code.trim(), name: name.trim() });
+        setCode("");
+        setName("");
+      }}
+    >
+      <Field label="Sine Code" error={exists ? "هذا الكود موجود في الجدول" : null}>
+        {(id) => (
+          <TextInput id={id} dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} />
+        )}
+      </Field>
+      <Field label="اسم الموظف">
+        {(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} />}
+      </Field>
+      <Button type="submit" variant="secondary" disabled={!codeKey(code) || exists}>
+        إضافة موظف
+      </Button>
+    </form>
+  );
+}
 
 export default function AnnualPage() {
-  const [templateFiles, setTemplateFiles] = useState([]);
-  const [template, setTemplate] = useState(null);
-  const [templateError, setTemplateError] = useState(null);
+  const { ledger, update } = useLedger();
+  const sync = useLedgerSync();
+  const [archive] = useStored("month_archive", parseArchive);
+  const info = useSheetInfo();
+  const sheetRef = useRef(null);
+  const restoreRef = useRef(null);
 
-  const [month, setMonth] = useState(new Date().getMonth());
+  const [year, setYear] = useState(THIS_YEAR);
   const [reportFiles, setReportFiles] = useState([]);
+  const [excelFiles, setExcelFiles] = useState([]);
   const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState(null);
   const [problems, setProblems] = useState([]);
   const [warnings, setWarnings] = useState([]);
-  const [exportError, setExportError] = useState(null);
+  const [message, setMessage] = useState(null);
 
-  // أي تغيير في المدخلات يلغي المعاينة، حتى لا يُنزَّل ملف شهر باسم شهر آخر.
+  const years = [...new Set([THIS_YEAR + 1, THIS_YEAR, THIS_YEAR - 1, year, ...Object.keys(ledger.years).map(Number)])]
+    .sort((a, b) => b - a);
+  const table = yearTable(ledger, year);
+  const sheet = annualSheet(table);
+  const closedMonths = partsFromArchive(archive, ledger);
+  const pendingHere = ledger.pending.filter((p) => p.year === year);
+
   const reset = () => {
-    setOutcome(null);
     setProblems([]);
     setWarnings([]);
-    setExportError(null);
+    setMessage(null);
+    sync.clear();
   };
 
-  const loadTemplate = async (list) => {
-    setTemplateFiles(list);
-    setTemplate(null);
-    setTemplateError(null);
-    reset();
-    if (!list.length) return;
-    try {
-      setTemplate(await readAnnualTemplate(list[0]));
-    } catch (err) {
-      setTemplateError(err.message);
-    }
+  const edit = (fn) => {
+    const saved = update(fn);
+    setMessage(
+      saved
+        ? null
+        : { tone: "error", text: "المتصفح رفض التخزين، فستضيع التعديلات عند إغلاق الصفحة. نزّل ملف Excel الآن." },
+    );
   };
 
-  const run = async () => {
+  const readReports = async () => {
     setBusy(true);
     reset();
-
-    const { reports: parsed, failed } = await parseReportFiles(reportFiles);
-    const { entries, problems: rejected, notes } = buildEntries(parsed);
-    const wrongMonth = parsed
-      .filter((r) => r.days.some((d) => Math.floor(d.key / 100) % 100 !== month + 1))
-      .map((r) => `${r.file}: فيه مبيعات خارج شهر ${MONTHS_AR[month]} (المدى: ${r.range ?? "غير معروف"}).`);
-
-    if (entries.length) {
-      setOutcome(applyMonthTotals({ template, monthIndex: month, entries }));
-    }
-    setProblems([...failed, ...rejected]);
-    setWarnings([...wrongMonth, ...notes, ...reportWarnings(parsed)]);
+    const { reports, failed } = await parseReportFiles(reportFiles);
+    setProblems(failed);
+    setWarnings(reportWarnings(reports));
+    sync.addReports(reports);
+    const latest = Math.max(...reports.flatMap((r) => r.days.map((d) => Math.floor(d.key / 10000))));
+    if (Number.isFinite(latest)) setYear(latest);
+    setReportFiles([]);
     setBusy(false);
   };
 
-  const download = () => {
-    setExportError(null);
+  const readExcel = async () => {
+    setBusy(true);
+    reset();
     try {
-      downloadUpdatedTemplate({
-        template,
-        updates: outcome.updates,
-        filename: `ALL_SALES_محدّث_${MONTHS_AR[month]}`,
-      });
+      const template = await readAnnualTemplate(excelFiles[0]);
+      const target = templateYear(template) ?? year;
+      const { people, ...parts } = partsFromTemplate(template, target, excelFiles[0].name);
+      sync.addParts(parts, { [target]: people });
+      setYear(target);
+      setExcelFiles([]);
     } catch (err) {
-      setExportError(err.message);
+      setProblems([err.message]);
+    }
+    setBusy(false);
+  };
+
+  const remove = (row) => {
+    if (!window.confirm(`حذف ${row.name} وكل مبيعاته من سنة ${year}؟ لا يمكن التراجع إلا من نسخة احتياطية.`)) return;
+    edit((l) => removePerson(l, year, row.code));
+  };
+
+  const restore = async (e) => {
+    const [file] = e.target.files;
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const backup = readLedgerBackup(await file.text());
+      const hasData = Object.keys(ledger.years).length > 0;
+      if (hasData && !window.confirm("النسخة الاحتياطية ستحلّ محل السجل السنوي الحالي كله. متابعة؟")) return;
+      reset();
+      edit(() => backup);
+    } catch (err) {
+      setMessage({ tone: "error", text: err.message });
     }
   };
 
@@ -91,74 +167,55 @@ export default function AnnualPage() {
       <PageHeader
         code={tool.code}
         title={tool.name}
-        description="يُقرأ Sine Code من كل تقرير Videcom ويُطابق بصفوف القالب — لا إدخال يدوي للأكواد."
+        description="مبيعات كل موظف في كل شهر ونسبته من المجموع. تُجمع تلقائيًا من كل تقرير ترفعه هنا أو في «المبيعات اليومية» أو «إقفال الشهر»."
       />
 
       <Card>
-        <CardHead step="1" title="قالب التتبّع السنوي" hint="ملف Excel يحتوي Sine Code وأعمدة الأشهر JAN…DEC." />
-        <FileDrop
-          label="ملف التتبّع (xlsx)"
-          accept=".xlsx,.xls"
-          files={templateFiles}
-          onChange={loadTemplate}
-          disabled={busy}
+        <CardHead
+          step="1"
+          title="إضافة المبيعات"
+          hint="ارفع تقرير يوم أو شهر أو عدة أشهر. الموظف والتاريخ يُعرفان من التقرير نفسه."
         />
-        {templateError && <Alert tone="error" title="القالب غير مقروء">{templateError}</Alert>}
-        {template && (
-          <Alert tone="ok" title={`تم التعرّف على ${template.employees.length} موظفًا`}>
-            {template.employees.map((e) => e.name).join(" · ")}
-          </Alert>
-        )}
-        {template?.missingCode.length > 0 && (
-          <Alert tone="warn" title="صفوف بلا Sine Code لن تدخل في الحساب">
-            {template.missingCode.join(" · ")}
-          </Alert>
-        )}
-      </Card>
-
-      <Card>
-        <CardHead step="2" title="الشهر وتقارير الموظفين" hint="يُكتب إجمالي كل موظف في عمود الشهر المختار فقط، وتبقى بقية الأشهر كما هي." />
-        <div className="b-annual__grid">
-          <Field label="الشهر المستهدف">
-            {(id) => (
-              <Select
-                id={id}
-                value={month}
-                disabled={!template || busy}
-                onChange={(e) => {
-                  setMonth(Number(e.target.value));
-                  reset();
-                }}
-                options={MONTHS_AR.map((m, i) => ({ value: i, label: m }))}
-              />
-            )}
-          </Field>
+        <div className="b-annual__files">
+          <div>
+            <FileDrop
+              label="تقارير Videcom (PDF)"
+              multiple
+              files={reportFiles}
+              onChange={setReportFiles}
+              disabled={busy}
+            />
+            <CardActions>
+              <Button icon={IconLedger} loading={busy} disabled={!reportFiles.length} onClick={readReports}>
+                إضافة إلى السجل
+              </Button>
+            </CardActions>
+          </div>
+          <div>
+            <FileDrop
+              label="ملف سنوي سابق أو معدّل (Excel) — اختياري"
+              accept=".xlsx,.xls"
+              files={excelFiles}
+              onChange={setExcelFiles}
+              disabled={busy}
+            />
+            <CardActions>
+              <Button
+                variant="secondary"
+                icon={IconUpload}
+                loading={busy}
+                disabled={!excelFiles.length}
+                onClick={readExcel}
+              >
+                استيراد إلى سنة {year}
+              </Button>
+            </CardActions>
+            <p className="b-annual__legend">إن كانت السنة مكتوبة فوق الجدول في الملف، تُستعمل بدل المختارة.</p>
+          </div>
         </div>
 
-        <FileDrop
-          label="تقارير Videcom (PDF)"
-          multiple
-          files={reportFiles}
-          onChange={(list) => {
-            setReportFiles(list);
-            reset();
-          }}
-          disabled={!template || busy}
-        />
-
-        <CardActions>
-          <Button
-            icon={IconLedger}
-            loading={busy}
-            disabled={!template || !reportFiles.length}
-            onClick={run}
-          >
-            تحديث عمود {MONTHS_AR[month]}
-          </Button>
-        </CardActions>
-
         {problems.length > 0 && (
-          <Alert tone="error" title="تقارير لم تُحتسب">
+          <Alert tone="error" title="ملفات لم تُقرأ">
             <ul className="b-annual__list">
               {problems.map((p) => (
                 <li key={p}>{p}</li>
@@ -175,57 +232,132 @@ export default function AnnualPage() {
             </ul>
           </Alert>
         )}
+        {closedMonths.length > 0 && (
+          <Alert tone="info" title="أشهر أقفلتها من قبل وليست في السجل السنوي">
+            {[...new Set(closedMonths.map((p) => p.file))].join("، ")}
+            <br />
+            <Button variant="secondary" size="sm" onClick={() => sync.addParts({ parts: closedMonths })}>
+              أضفها إلى السجل
+            </Button>
+          </Alert>
+        )}
       </Card>
 
-      {!outcome ? (
-        <EmptyState icon={IconLedger} title="القالب لم يُحدَّث بعد">
-          ارفع القالب وتقارير الموظفين، ثم اختر الشهر — تظهر المعاينة هنا قبل التنزيل.
-        </EmptyState>
-      ) : (
+      <LedgerSync sync={sync} />
+
+      <Card>
+        <CardHead
+          step="2"
+          title={`جدول ${year}`}
+          hint="اضغط على أي خلية لتعديلها، ثم Enter. مسح الخلية يعيدها إلى مجموع التقارير إن وُجدت."
+          aside={
+            <Field label="السنة">
+              {(id) => (
+                <Select
+                  id={id}
+                  value={year}
+                  onChange={(e) => setYear(Number(e.target.value))}
+                  options={years.map((y) => ({ value: y, label: y }))}
+                />
+              )}
+            </Field>
+          }
+        />
+
+        {table.rows.length ? (
+          <>
+            <AnnualTable
+              table={table}
+              waiting={(code, month) =>
+                pendingHere.some((p) => p.month === month && codeKey(p.code) === codeKey(code))
+              }
+              onEdit={(code, month, amount) => edit((l) => editCell(l, { year, code, month }, amount))}
+              onRename={(code, name) => edit((l) => renamePerson(l, year, code, name))}
+              onRemove={remove}
+            />
+            <p className="b-annual__legend">
+              <i className="b-annual__key is-manual" /> مكتوبة يدويًا{" "}
+              <i className="b-annual__key is-waiting" /> فيها تضارب ينتظر قرارك
+            </p>
+          </>
+        ) : (
+          <EmptyState icon={IconLedger} title={`لا توجد مبيعات محفوظة لسنة ${year}`}>
+            ارفع تقارير الموظفين أو استورد الملف السنوي الحالي، أو أضف موظفًا واكتب القيم بيدك.
+          </EmptyState>
+        )}
+
+        <AddPerson
+          taken={new Set(table.rows.map((r) => codeKey(r.code)))}
+          onAdd={(person) => edit((l) => addPerson(l, year, person))}
+        />
+
+        <CardActions>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={IconDownload}
+            disabled={!Object.keys(ledger.years).length}
+            onClick={() =>
+              downloadBlob(
+                "السجل_السنوي_نسخة_احتياطية.json",
+                new Blob([toLedgerBackup(ledger)], { type: "application/json" }),
+              )
+            }
+          >
+            نسخة احتياطية
+          </Button>
+          <Button variant="secondary" size="sm" icon={IconUpload} onClick={() => restoreRef.current.click()}>
+            استرجاع نسخة
+          </Button>
+          <input ref={restoreRef} type="file" accept=".json,application/json" hidden onChange={restore} />
+        </CardActions>
+        <p className="b-annual__legend">
+          السجل محفوظ في هذا المتصفح على هذا الجهاز فقط، ومسح بيانات المتصفح يحذفه.
+        </p>
+        {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      </Card>
+
+      {table.rows.length > 0 && (
         <Card>
           <CardHead
-            title={`معاينة بعد تحديث ${MONTHS_AR[month]}`}
-            hint={`إجمالي المركز بعد التحديث: ${money(outcome.grand)}`}
+            step="3"
+            title="التقرير السنوي للتسليم"
+            hint="صفحة A4 واحدة بالعرض. ملف Excel قابل للتعديل، وإجمالياته ونسبه معادلات تتغيّر مع القيم."
           />
-
-          {outcome.unmatched.length > 0 && (
-            <Alert tone="warn" title="أكواد لم تُطابق أي صف في القالب">
-              {outcome.unmatched.map((u) => `${u.code} (${u.file})`).join(" · ")}
+          {pendingHere.length > 0 && (
+            <Alert tone="warn" title={`في سنة ${year} قيم متضاربة لم تُحسم: ${pendingHere.length}`}>
+              الورقة تعرض القيمة المحفوظة قبل التضارب. احسمها أعلاه قبل التسليم.
             </Alert>
           )}
-
-          <DataTable
-            columns={[
-              { id: "name", header: "الموظف" },
-              { id: "code", header: "Sine Code", kind: "raw" },
-              { id: "month", header: MONTHS_AR[month], kind: "money", strong: true },
-              { id: "total", header: "الإجمالي السنوي", kind: "money" },
-              { id: "share", header: "النسبة", kind: "raw" },
-            ]}
-            rows={outcome.preview.map((p) => ({
-              name: p.name,
-              code: <span className="num">{p.code}</span>,
-              month: p.month,
-              total: p.total,
-              share: <span className="num">{percent(p.share)}</span>,
-              __highlight: p.updated,
-            }))}
-            rowKey={(r, i) => i}
+          <div className="b-annual__info">
+            <FieldRow>
+              <SheetInfoFields info={info} />
+            </FieldRow>
+          </div>
+          <OfficialSheet
+            ref={sheetRef}
+            wide
+            title={annualTitle(year)}
+            office={info.officeName}
+            supervisor={info.supervisor.trim()}
+            columns={ANNUAL_COLUMNS}
+            rows={sheet.rows}
+            footer={sheet.footer}
           />
-
-          <p className="b-annual__legend">الصفوف المميّزة بخط ماجنتا هي التي حُدّثت في هذه العملية.</p>
-
-          <CardActions>
-            <Button icon={IconDownload} onClick={download}>
-              تنزيل القالب المحدّث
-            </Button>
-          </CardActions>
-
-          {exportError && (
-            <Alert tone="error" title="لم يكتمل التصدير">
-              {exportError}
-            </Alert>
-          )}
+          <SheetDownloads
+            sheetRef={sheetRef}
+            filename={annualFilename(year)}
+            info={info}
+            landscape
+            toExcel={() =>
+              exportAnnualExcel({
+                table,
+                year,
+                office: info.officeName,
+                supervisor: info.supervisor.trim(),
+              })
+            }
+          />
         </Card>
       )}
     </>
