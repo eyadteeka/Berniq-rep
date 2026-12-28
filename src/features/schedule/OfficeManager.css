@@ -64,9 +64,18 @@
 
 .b-off__edit {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2);
   width: 100%;
+}
+
+.b-off__error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--danger);
 }
 
 .b-off__input {

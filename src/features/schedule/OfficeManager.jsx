@@ -6,46 +6,45 @@ import Alert from "../../components/ui/Alert";
 import { IconPlus, IconTrash, IconCheck } from "../../components/ui/Icons";
 import "./OfficeManager.css";
 
+const clean = (name) => name.trim().replace(/\s+/g, " ");
+
 export default function OfficeManager({ offices, onAdd, onUpdate, onRemove }) {
   const [newName, setNewName] = useState("");
-  const [editId, setEditId] = useState(null);
-  const [editName, setEditName] = useState("");
-  const [error, setError] = useState("");
+  const [addError, setAddError] = useState("");
+  // المكتب الجاري تعديله: { id, name, error }
+  const [edit, setEdit] = useState(null);
 
-  const handleAdd = () => {
-    if (!newName.trim()) {
-      setError("أدخل اسم المكتب");
-      return;
-    }
-    if (offices.some((o) => o.name === newName.trim())) {
-      setError("هذا المكتب مسجل بالفعل");
-      return;
-    }
-    onAdd(newName);
-    setNewName("");
-    setError("");
+  const problem = (name, id) => {
+    if (!name) return "أدخل اسم المكتب";
+    if (offices.some((o) => o.id !== id && clean(o.name) === name)) return "هذا المكتب مسجل بالفعل";
+    return "";
   };
 
-  const handleUpdate = (id) => {
-    if (!editName.trim()) {
-      setError("أدخل اسم المكتب");
+  const handleAdd = () => {
+    const name = clean(newName);
+    const error = problem(name);
+    setAddError(error);
+    if (error) return;
+    onAdd(name);
+    setNewName("");
+  };
+
+  const handleUpdate = () => {
+    const name = clean(edit.name);
+    const error = problem(name, edit.id);
+    if (error) {
+      setEdit({ ...edit, error });
       return;
     }
-    if (offices.some((o) => o.id !== id && o.name === editName.trim())) {
-      setError("هذا المكتب مسجل بالفعل");
-      return;
-    }
-    onUpdate(id, editName);
-    setEditId(null);
-    setEditName("");
-    setError("");
+    onUpdate(edit.id, name);
+    setEdit(null);
   };
 
   return (
     <Card>
       <CardHead
         title="إدارة المكاتب"
-        hint="أضف أسماء المكاتب والفروع هنا لتسهيل الاستخدام في الجداول"
+        hint="هذه هي قائمة «المكتب» في الجداول والتقارير: أضف مكتبًا أو عدّل اسمه أو احذفه."
       />
 
       <div className="b-off__section">
@@ -59,7 +58,7 @@ export default function OfficeManager({ offices, onAdd, onUpdate, onRemove }) {
                 value={newName}
                 onChange={(e) => {
                   setNewName(e.target.value);
-                  setError("");
+                  setAddError("");
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") handleAdd();
@@ -77,7 +76,7 @@ export default function OfficeManager({ offices, onAdd, onUpdate, onRemove }) {
           </Button>
         </CardActions>
 
-        {error && <Alert tone="error" title="خطأ">{error}</Alert>}
+        {addError && <Alert tone="error" title="خطأ">{addError}</Alert>}
       </div>
 
       {offices.length > 0 && (
@@ -86,17 +85,16 @@ export default function OfficeManager({ offices, onAdd, onUpdate, onRemove }) {
           <div className="b-off__list">
             {offices.map((office) => (
               <div key={office.id} className="b-off__item">
-                {editId === office.id ? (
+                {edit?.id === office.id ? (
                   <div className="b-off__edit">
                     <input
                       type="text"
-                      value={editName}
-                      onChange={(e) => {
-                        setEditName(e.target.value);
-                        setError("");
-                      }}
+                      aria-label={`تعديل اسم ${office.name}`}
+                      value={edit.name}
+                      onChange={(e) => setEdit({ ...edit, name: e.target.value, error: "" })}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") handleUpdate(office.id);
+                        if (e.key === "Enter") handleUpdate();
+                        if (e.key === "Escape") setEdit(null);
                       }}
                       className="b-off__input"
                       autoFocus
@@ -104,20 +102,22 @@ export default function OfficeManager({ offices, onAdd, onUpdate, onRemove }) {
                     <Button
                       size="sm"
                       icon={IconCheck}
-                      onClick={() => handleUpdate(office.id)}
+                      onClick={handleUpdate}
                     >
                       حفظ
                     </Button>
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => {
-                        setEditId(null);
-                        setError("");
-                      }}
+                      onClick={() => setEdit(null)}
                     >
                       إلغاء
                     </Button>
+                    {edit.error && (
+                      <p className="b-off__error" role="alert">
+                        {edit.error}
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="b-off__display">
@@ -126,10 +126,7 @@ export default function OfficeManager({ offices, onAdd, onUpdate, onRemove }) {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => {
-                          setEditId(office.id);
-                          setEditName(office.name);
-                        }}
+                        onClick={() => setEdit({ id: office.id, name: office.name, error: "" })}
                       >
                         تعديل
                       </Button>
@@ -137,7 +134,7 @@ export default function OfficeManager({ offices, onAdd, onUpdate, onRemove }) {
                         size="sm"
                         variant="secondary"
                         icon={IconTrash}
-                        onClick={() => onRemove(office.id)}
+                        onClick={() => onRemove(office)}
                       >
                         حذف
                       </Button>

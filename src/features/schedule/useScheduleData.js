@@ -24,9 +24,37 @@ export function useEmployees() {
   return { employees: items, ...actions };
 }
 
+/** مكاتب تأتي مع التطبيق. تُعدَّل وتُحذف كغيرها، ومعرّفاتها محفوظة في sheet_info. */
+const DEFAULT_OFFICES = [
+  { id: "sales", name: "مكتب مبيعات مطار مصراتة" },
+  { id: "airport", name: "مكتب مطار مصراتة" },
+];
+const isDefault = (id) => DEFAULT_OFFICES.some((o) => o.id === id);
+
+/** القوائم المحفوظة قديمًا فيها المكاتب المضافة فقط، فتُكمَّل بالمكاتب الأساسية. */
+export function parseOffices(raw) {
+  const saved = parseNameList(raw);
+  return [...DEFAULT_OFFICES.filter((d) => !saved.some((o) => o.id === d.id)), ...saved];
+}
+
+/** المكتب الأساسي المحذوف يبقى معلَّمًا، وإلا عاد مع أول قراءة. */
+export function removeOffice(list, id) {
+  return isDefault(id)
+    ? list.map((o) => (o.id === id ? { ...o, removed: true } : o))
+    : list.filter((o) => o.id !== id);
+}
+
+/** قيمة المكتب كما تُحفظ في sheet_info. */
+export const officeValue = ({ id }) => (isDefault(id) ? id : `office_${id}`);
+
 export function useOffices() {
-  const { items, ...actions } = useNameList("schedule_offices");
-  return { offices: items, ...actions };
+  const [items, save] = useStored("schedule_offices", parseOffices);
+  return {
+    offices: items.filter((o) => !o.removed),
+    add: (name) => save([...items, { id: Date.now(), name }]),
+    update: (id, name) => save(items.map((o) => (o.id === id ? { ...o, name } : o))),
+    remove: (id) => save(removeOffice(items, id)),
+  };
 }
 
 /** آخر جدول وُلِّد: { year, month, units: [{ label, shift }] } — منه تُكمل الدورة. */

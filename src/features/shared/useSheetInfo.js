@@ -1,10 +1,5 @@
 import { parseJson, useStored } from "../../lib/storage";
-import { useOffices } from "../schedule/useScheduleData";
-
-const BUILTIN = [
-  { value: "sales", label: "مكتب مبيعات مطار مصراتة" },
-  { value: "airport", label: "مكتب مطار مصراتة" },
-];
+import { officeValue, useOffices } from "../schedule/useScheduleData";
 
 const text = (v) => (typeof v === "string" ? v : "");
 
@@ -23,11 +18,10 @@ export function useSheetInfo() {
   const { offices } = useOffices();
 
   const options = [
-    ...BUILTIN,
-    ...offices.map((o) => ({ value: `office_${o.id}`, label: o.name })),
+    ...offices.map((o) => ({ value: officeValue(o), label: o.name })),
     { value: "custom", label: "اسم آخر…" },
   ];
-  // إن حُذف المكتب المختار نعود إلى الافتراضي بدل عنوان فارغ.
+  // إن حُذف المكتب المختار نعود إلى أول مكتب في القائمة بدل عنوان فارغ.
   const selected = options.find((o) => o.value === info.office) ?? options[0];
 
   return {

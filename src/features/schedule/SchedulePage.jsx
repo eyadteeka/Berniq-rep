@@ -26,7 +26,7 @@ import {
   validateUnits,
 } from "./scheduleEngine";
 import { rosterSheets } from "./rosterWorkbook";
-import { useEmployees, useLastRoster, useOffices } from "./useScheduleData";
+import { officeValue, useEmployees, useLastRoster, useOffices } from "./useScheduleData";
 import "./SchedulePage.css";
 
 const tool = getTool("schedule");
@@ -66,6 +66,16 @@ export default function SchedulePage() {
   const info = useSheetInfo();
   const { employees, add: addEmployee, update: updateEmployee, remove: removeEmployee } = useEmployees();
   const { offices, add: addOffice, update: updateOffice, remove: removeOffice } = useOffices();
+
+  const confirmRemoveOffice = (office) => {
+    const next = offices.find((o) => o.id !== office.id);
+    const inUse = info.office === officeValue(office);
+    const effect = next
+      ? `هو المختار الآن في رأس الورقة، وسيحلّ محله «${next.name}».`
+      : "هو المختار الآن في رأس الورقة، ولا مكتب غيره، فستحتاج إلى كتابة الاسم.";
+    if (!window.confirm(`حذف «${office.name}» من قائمة المكاتب؟${inUse ? ` ${effect}` : ""}`)) return;
+    removeOffice(office.id);
+  };
 
   const { period, units, carried } = setup;
   const { year, month } = period;
@@ -290,7 +300,7 @@ export default function SchedulePage() {
                 offices={offices}
                 onAdd={addOffice}
                 onUpdate={updateOffice}
-                onRemove={removeOffice}
+                onRemove={confirmRemoveOffice}
               />
             ),
           },
