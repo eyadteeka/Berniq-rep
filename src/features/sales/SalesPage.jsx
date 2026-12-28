@@ -23,7 +23,9 @@ import { money } from "../../lib/format";
 import { getTool } from "../../data/tools";
 import SalesSheetCard from "./SalesSheetCard";
 import LedgerSync from "../annual/LedgerSync";
-import { useLedgerSync } from "../annual/useLedger";
+import { useLedgerSync, useReportStore } from "../annual/useLedger";
+import { monthReports, storedMonths } from "../annual/reportStore";
+import { Field, Select } from "../../components/ui/Field";
 import { salesSheet } from "./salesSheet";
 import "./SalesPage.css";
 
@@ -57,6 +59,10 @@ export default function SalesPage() {
   const [warnings, setWarnings] = useState([]);
 
   const sync = useLedgerSync();
+  const { reports: stored } = useReportStore();
+  const months = storedMonths(stored);
+  const [picked, setPicked] = useState(null);
+  const month = months.find((m) => m.ym === picked) ?? months[0];
 
   const reset = () => {
     sync.clear();
@@ -71,18 +77,28 @@ export default function SalesPage() {
     reset();
   };
 
+  const show = (reports) => {
+    const { unique, duplicates } = dropDuplicateReports(reports);
+    setAgents(unique);
+    setWarnings(collectWarnings(unique, duplicates));
+    if (unique.length) setReport(aggregateAgents(unique));
+    return unique;
+  };
+
   const run = async () => {
     setBusy(true);
     reset();
 
     const { reports, failed } = await parseReportFiles(files);
     setProblems(failed);
-    const { unique, duplicates } = dropDuplicateReports(reports);
-    setAgents(unique);
-    setWarnings(collectWarnings(unique, duplicates));
-    if (unique.length) setReport(aggregateAgents(unique));
-    sync.addReports(unique);
+    sync.addReports(show(reports));
     setBusy(false);
+  };
+
+  const openStored = () => {
+    setFiles([]);
+    reset();
+    show(monthReports(stored, month.ym));
   };
 
   return (
@@ -107,6 +123,24 @@ export default function SalesPage() {
             {busy ? "جارٍ القراءة" : `تجميع ${files.length || ""} تقرير`}
           </Button>
         </CardActions>
+
+        {months.length > 0 && (
+          <div className="b-sales__stored">
+            <Field label="أو افتح شهرًا محفوظًا">
+              {(id) => (
+                <Select
+                  id={id}
+                  value={month.ym}
+                  onChange={(e) => setPicked(Number(e.target.value))}
+                  options={months.map((m) => ({ value: m.ym, label: m.label }))}
+                />
+              )}
+            </Field>
+            <Button variant="secondary" disabled={busy} onClick={openStored}>
+              عرض التقرير المحفوظ
+            </Button>
+          </div>
+        )}
 
         {problems.length > 0 && (
           <Alert tone="error" title="ملفات لم تُقرأ">

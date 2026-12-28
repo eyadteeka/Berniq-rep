@@ -179,13 +179,16 @@ export async function parseReportFiles(files) {
   return { reports, failed };
 }
 
+/** هوية التقرير من محتواه لا من اسم ملفه. */
+export const reportKey = (r) => JSON.stringify([r.agentId, r.range, r.totals, r.days]);
+
 /** يستبعد النسخ المتطابقة من التقرير نفسه حتى لا تُحسب مرتين. */
 export function dropDuplicateReports(reports) {
   const seen = new Set();
   const unique = [];
   const duplicates = [];
   reports.forEach((r) => {
-    const key = JSON.stringify([r.agentId, r.range, r.totals, r.days]);
+    const key = reportKey(r);
     if (seen.has(key)) duplicates.push(r);
     else {
       seen.add(key);

@@ -56,7 +56,7 @@ export default function LedgerSync({ sync }) {
 
       {result?.strangers.length > 0 && (
         <Alert tone="info" title="أكواد جديدة في السجل">
-          <bdi>{result.strangers.join("، ")}</bdi>. اكتب أسماء أصحابها في جدول «التتبّع السنوي».
+          <bdi>{result.strangers.join("، ")}</bdi>. اكتب أسماء أصحابها في جدول «التقرير السنوي».
         </Alert>
       )}
 

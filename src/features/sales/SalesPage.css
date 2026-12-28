@@ -17,3 +17,5 @@
   font-size: var(--fs-xs);
   color: var(--text-muted);
 }
+
+.b-sales__stored { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-3); margin-top: var(--sp-5); }

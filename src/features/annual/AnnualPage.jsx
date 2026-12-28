@@ -8,7 +8,7 @@ import FileDrop from "../../components/ui/FileDrop";
 import EmptyState from "../../components/ui/EmptyState";
 import OfficialSheet from "../../components/ui/OfficialSheet";
 import { IconDownload, IconLedger, IconUpload } from "../../components/ui/Icons";
-import { codeKey, parseReportFiles, reportWarnings } from "../../lib/parsers";
+import { codeKey, parseReportFiles, reportKey, reportWarnings } from "../../lib/parsers";
 import { downloadBlob } from "../../lib/download";
 import { useStored } from "../../lib/storage";
 import { getTool } from "../../data/tools";
@@ -38,7 +38,9 @@ import {
   toLedgerBackup,
   yearTable,
 } from "./ledger";
-import { useLedger, useLedgerSync } from "./useLedger";
+import StoredReports from "./StoredReports";
+import { removeFromStore } from "./reportStore";
+import { useLedger, useLedgerSync, useReportStore } from "./useLedger";
 import "./AnnualPage.css";
 
 const tool = getTool("annual");
@@ -77,6 +79,7 @@ function AddPerson({ onAdd, taken }) {
 export default function AnnualPage() {
   const { ledger, update } = useLedger();
   const sync = useLedgerSync();
+  const store = useReportStore();
   const [archive] = useStored("month_archive", parseArchive);
   const info = useSheetInfo();
   const sheetRef = useRef(null);
@@ -147,16 +150,23 @@ export default function AnnualPage() {
     edit((l) => removePerson(l, year, row.code));
   };
 
+  const removeReport = (report) => {
+    if (!window.confirm(`حذف التقرير ${report.file}؟ قيمه تبقى في الجدول السنوي.`)) return;
+    store.update((current) => removeFromStore(current, [reportKey(report)]));
+  };
+
   const restore = async (e) => {
     const [file] = e.target.files;
     e.target.value = "";
     if (!file) return;
     try {
-      const backup = readLedgerBackup(await file.text());
-      const hasData = Object.keys(ledger.years).length > 0;
-      if (hasData && !window.confirm("النسخة الاحتياطية ستحلّ محل السجل السنوي الحالي كله. متابعة؟")) return;
+      const { ledger: backup, reports } = readLedgerBackup(await file.text());
+      const hasData = Object.keys(ledger.years).length > 0 || store.reports.length > 0;
+      if (hasData && !window.confirm("النسخة الاحتياطية ستحلّ محل السجل السنوي والتقارير المحفوظة الآن كلها. متابعة؟")) return;
       reset();
+      const stored = store.update(() => reports);
       edit(() => backup);
+      if (!stored) setMessage({ tone: "error", text: "استُرجع الجدول، ولم تُحفظ التقارير: مساحة المتصفح ممتلئة أو محظورة." });
     } catch (err) {
       setMessage({ tone: "error", text: err.message });
     }
@@ -300,7 +310,7 @@ export default function AnnualPage() {
             onClick={() =>
               downloadBlob(
                 "السجل_السنوي_نسخة_احتياطية.json",
-                new Blob([toLedgerBackup(ledger)], { type: "application/json" }),
+                new Blob([toLedgerBackup(ledger, store.reports)], { type: "application/json" }),
               )
             }
           >
@@ -360,6 +370,13 @@ export default function AnnualPage() {
           />
         </Card>
       )}
+
+      <StoredReports
+        reports={store.reports}
+        year={year}
+        nameOf={(key) => table.rows.find((r) => codeKey(r.code) === key)?.name}
+        onRemove={removeReport}
+      />
     </>
   );
 }

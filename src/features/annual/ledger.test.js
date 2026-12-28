@@ -13,7 +13,6 @@ import {
   partsFromReports,
   partsFromTemplate,
   readLedgerBackup,
-  reportRange,
   resolvePart,
   syncParts,
   templateYear,
@@ -21,6 +20,8 @@ import {
   undoSync,
   yearTable,
 } from "./ledger";
+import { reportRange } from "./reportRange";
+import { addToStore, monthReports, storedMonths } from "./reportStore";
 
 const report = (range, rows, { agent = "1234ab", printed, file = "r.pdf" } = {}) => ({
   ...parseAgentFopLines([
@@ -207,7 +208,7 @@ describe("storage", () => {
     const ledger = upload(upload(emptyLedger(), first).ledger, report("1dec to 1dec", [["01/12/2026", "1"]])).ledger;
     expect(ledger.pending).toHaveLength(1);
     expect(parseLedger(JSON.stringify(ledger))).toEqual(ledger);
-    expect(readLedgerBackup(toLedgerBackup(ledger))).toEqual(ledger);
+    expect(readLedgerBackup(toLedgerBackup(ledger, [first]))).toEqual({ ledger, reports: [first] });
     expect(() => readLedgerBackup("{}")).toThrow();
     expect(parseLedger("junk")).toEqual(emptyLedger());
     expect(
@@ -224,5 +225,32 @@ describe("storage", () => {
     expect(december(ledger)).toBe(70);
     expect(ledger.years[2026].people[0].name).toBe("Ali");
     expect(partsFromArchive(archive, ledger)).toEqual([]);
+  });
+});
+
+describe("stored reports", () => {
+  const FEE = { code: "9999zz" };
+  const wide = report("1dec to 3dec", [["01/12/2026", "100"], ["02/12/2026", "50"], ["03/12/2026", "5"]]);
+
+  it("keeps each report once, and drops unidentified ones", () => {
+    const store = addToStore([], [first, wide, { ...first, agentId: null }], "2026-12-28T00:00:00.000Z");
+    expect(store).toHaveLength(2);
+    expect(addToStore(store, [{ ...first, file: "copy.pdf" }])).toHaveLength(2);
+    expect(storedMonths(store)).toEqual([{ ym: 202612, label: "ديسمبر 2026" }]);
+  });
+
+  it("opens a month without counting a report that a newer one replaced", () => {
+    const store = addToStore(addToStore([], [first]), [wide, report("1dec to 1dec", [["01/12/2026", "7"]], { agent: FEE.code })]);
+    const open = monthReports(store, 202612);
+    expect(open.map((r) => r.dailyTotal)).toEqual([155, 7]);
+    // أُعيد رفع تقرير أصغر بعد الشامل: لا يحل محله، والتداخل يظهر في تنبيه الصفحة.
+    expect(monthReports(addToStore([wide], [first]), 202612)).toHaveLength(2);
+  });
+
+  it("takes only the requested month from a report that covers two", () => {
+    const two = report("30nov to 1dec", [["30/11/2026", "10"], ["01/12/2026", "20"]], { printed: 30 });
+    const [nov] = monthReports([two], 202611);
+    expect(nov).toMatchObject({ dailyTotal: 10, totals: { GRAND: 10, MMM: 10 }, net: { cash: 10, check: 0 } });
+    expect(nov.days).toHaveLength(1);
   });
 });
