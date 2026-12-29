@@ -7,7 +7,7 @@ import { cellTotal, comparePart, getCell, parseAmount, partMonth } from "./ledge
 
 const LABELS = {
   keep: "أبقِ المحفوظ",
-  take: "اعتمد الملف الجديد",
+  take: "اعتمد معاملات الملف الجديد",
   printed: "اعتمد المجموع المطبوع",
   add: "اجمع الاثنين",
 };
@@ -27,7 +27,7 @@ function reasons({ part, stored, days }) {
   const out = [];
   if (part.gap) {
     out.push(
-      `المجموع المطبوع في التقرير يختلف عن مجموع معاملاته بـ ${money(Math.abs(part.gap))}. اختر أيهما الصحيح.`,
+      `المجموع المطبوع في التقرير يختلف عن مجموع معاملاته بـ ${money(Math.abs(part.gap))}. المطبوع أصحّ من جمع المعاملات.`,
     );
   }
   if (part.days && stored?.amount !== null && stored) {

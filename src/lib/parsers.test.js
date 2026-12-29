@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   aggregateAgents,
+  buildReports,
   coveredMonths,
   dropDuplicateReports,
   parseAgentFopLines,
+  readAgentFopLines,
+  refundedOf,
   reportWarnings,
   reportsOverlap,
 } from "./parsers";
@@ -43,7 +46,7 @@ describe("parseAgentFopLines", () => {
   });
 
   it("counts transactions whose amount cannot be read", () => {
-    const r = report([txn("01/08/2026", "100"), txn("01/08/2026", "80", "XYZ")]);
+    const r = report([txn("01/08/2026", "100"), txn("01/08/2026", "8O")]);
     expect(r.skipped).toBe(1);
     expect(reportWarnings([r])).toHaveLength(1);
   });
@@ -131,6 +134,107 @@ describe("refunds (MMR)", () => {
     expect(reportWarnings([r])).toHaveLength(1);
     expect(reportWarnings([r])[0]).toContain("ZZZ999");
     expect(aggregateAgents([r]).missingFop).toEqual([]);
+  });
+});
+
+describe("QXQ, MXM and new payment codes", () => {
+  const row = (date, time, rloc, amount, fop) =>
+    `${date} ${time} ${rloc} BNQ101 MJI-BEN OK LYD 0 ${amount} ${fop}`;
+  const sheet = (r) => {
+    const { cash, check, total } = aggregateAgents([r]).totals;
+    return { cash, check, total };
+  };
+
+  it("deducts QXQ from cheque when the booking and the amount match a QQQ sale", () => {
+    const r = report([
+      row("01/08/2026", "09:00:00", "AAA111", "300.25", "QQQ"),
+      row("01/08/2026", "09:00:00", "AAA111", "300.25", "QQQ"),
+      row("01/08/2026", "18:00:00", "AAA111", "-300.25", "QXQ"),
+      row("02/08/2026", "08:00:00", "AAA111", "300.25", "MMM"),
+    ], [["MMM", "300.25"], ["QQQ", "600.50"], ["QXQ", "-300.25"], ["", "600.50"]]);
+    expect(sheet(r)).toEqual({ cash: 300.25, check: 300.25, total: 600.5 });
+    expect(r.net).toEqual({ cash: 300.25, check: 300.25 });
+    expect(refundedOf(r)).toBe(-300.25);
+    expect(reportWarnings([r])).toEqual([]);
+  });
+
+  it("cancels a value against its negative with the same code, and calls it no refund", () => {
+    const r = report([
+      row("01/08/2026", "09:00:00", "AAA111", "80", "QXQ"),
+      row("01/08/2026", "10:00:00", "AAA111", "-80", "QXQ"),
+      row("01/08/2026", "09:00:00", "BBB222", "50", "MXM"),
+      row("01/08/2026", "10:00:00", "BBB222", "-50", "MXM"),
+      row("01/08/2026", "11:00:00", "CCC333", "10", "MMM"),
+    ], [["MMM", "10"], ["MXM", "0"], ["QXQ", "0"], ["", "10"]]);
+    expect(sheet(r)).toEqual({ cash: 10, check: 0, total: 10 });
+    expect(refundedOf(r)).toBe(0);
+    expect(reportWarnings([r])).toEqual([]);
+  });
+
+  it.each([
+    ["a different amount", "300", "-299.99", "QXQ", "QQQ"],
+    ["a voided sale", "0", "-300", "QXQ", "QQQ"],
+    ["MXM against a cash sale, which nobody confirmed", "300", "-300", "MXM", "MMM"],
+  ])("keeps the value in the total and warns for %s", (_, sold, back, code, saleCode) => {
+    const r = report([
+      row("01/08/2026", "09:00:00", "AAA111", sold, saleCode),
+      row("01/08/2026", "10:00:00", "AAA111", back, code),
+    ]);
+    const { cash, check, total } = sheet(r);
+    expect(cash + check).toBe(Number(sold));
+    expect(total).toBeCloseTo(Number(sold) + Number(back), 2);
+    expect(reportWarnings([r])).toHaveLength(1);
+    expect(reportWarnings([r])[0]).toContain("AAA111");
+  });
+
+  it("warns about a value that has no negative", () => {
+    const r = report([row("01/08/2026", "09:00:00", "AAA111", "80", "QXQ")]);
+    expect(sheet(r)).toEqual({ cash: 0, check: 0, total: 80 });
+    expect(reportWarnings([r])[0]).toContain("QXQ");
+  });
+
+  it("counts a code it has never seen in the total and names it", () => {
+    const r = report([txn("01/08/2026", "100"), txn("01/08/2026", "80", "XYZ PAY1")], [["MMM", "100"], ["XYZ", "80"]]);
+    expect(sheet(r)).toEqual({ cash: 100, check: 0, total: 180 });
+    expect(r.reportedTotal).toBe(180);
+    expect(reportWarnings([r])).toHaveLength(1);
+    expect(reportWarnings([r])[0]).toContain("XYZ");
+    expect(aggregateAgents([r]).missingFop).toEqual([]);
+  });
+
+  it("nets an exchange: positive and negative MMR on one day follow the original payment", () => {
+    const r = report([
+      row("01/08/2026", "09:00:00", "AAA111", "1000", "MMM"),
+      row("05/08/2026", "09:00:00", "AAA111", "700", "MMR"),
+      row("05/08/2026", "09:01:00", "AAA111", "-900", "MMR"),
+      row("05/08/2026", "09:01:01", "AAA111", "-600", "MMR"),
+    ]);
+    expect(sheet(r)).toEqual({ cash: 200, check: 0, total: 200 });
+    expect(refundedOf(r)).toBe(-800);
+    expect(reportWarnings([r])).toEqual([]);
+  });
+
+  it("finds the sale in another employee's report", () => {
+    const raw = (agent, rows) => readAgentFopLines([`AgentID: ${agent}`, ...rows]);
+    const seller = raw("AG01", [
+      row("01/08/2026", "09:00:00", "AAA111", "400", "QQQ"),
+      row("01/08/2026", "09:00:00", "BBB222", "70", "QQQ"),
+    ]);
+    const other = raw("AG02", [
+      row("02/08/2026", "09:00:00", "AAA111", "-400", "MMR"),
+      row("02/08/2026", "09:00:00", "BBB222", "-70", "QXQ"),
+    ]);
+    expect(reportWarnings(buildReports([other]))).toHaveLength(2);
+    const both = buildReports([seller, other]);
+    expect(reportWarnings(both)).toEqual([]);
+    expect(both.map((r) => r.net.check)).toEqual([470, -470]);
+  });
+
+  it("warns when the codes differ from the printed ones although the total matches", () => {
+    const r = report([txn("01/08/2026", "100")], [["MMM", "60"], ["QQQ", "40"]]);
+    expect(r.net).toEqual({ cash: 60, check: 40 });
+    expect(reportWarnings([r])).toHaveLength(1);
+    expect(reportWarnings([r])[0]).toContain("QQQ");
   });
 });
 

@@ -14,6 +14,7 @@ import {
   aggregateAgents,
   coveredMonths,
   dropDuplicateReports,
+  refundedOf,
   reportsOverlap,
   reportWarnings,
   sameAgent,
@@ -217,6 +218,7 @@ export default function SalesPage() {
                 { id: "cash", header: "كاش", kind: "money" },
                 { id: "bank", header: "مصرفي", kind: "money" },
                 { id: "grand", header: "الإجمالي", kind: "money", strong: true },
+                { id: "refunded", header: "منه مسترجع", kind: "money" },
               ]}
               rows={agents.map((a) => ({
                 agentId: <span className="num">{a.agentId ?? "—"}</span>,
@@ -225,6 +227,7 @@ export default function SalesPage() {
                 cash: a.net.cash,
                 bank: a.net.check,
                 grand: a.totals.GRAND,
+                refunded: refundedOf(a),
               }))}
               rowKey={(_, i) => i}
               footer={{
@@ -234,6 +237,7 @@ export default function SalesPage() {
                 cash: agents.reduce((s, a) => s + a.net.cash, 0),
                 bank: agents.reduce((s, a) => s + a.net.check, 0),
                 grand: agents.reduce((s, a) => s + a.totals.GRAND, 0),
+                refunded: agents.reduce((s, a) => s + refundedOf(a), 0),
               }}
             />
             <p className="b-sales__note">

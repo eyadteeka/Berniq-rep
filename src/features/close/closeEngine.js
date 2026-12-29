@@ -55,7 +55,7 @@ export function reviewMonth({ reports, failed = [], template = null, templateFil
   const total = round2(entries.reduce((s, e) => s + e.total, 0));
   if (!blockers.length && Math.abs(total - report.totals.total) >= 0.01) {
     warnings.push(
-      `الورقتان لن تتطابقا: تقرير المبيعات يظهر ${money(report.totals.total)} (مجموع المعاملات)، والملف السنوي والإقفال ${money(total)} (المجموع المطبوع في التقارير).`,
+      `الورقتان لن تتطابقا: تقرير المبيعات يظهر ${money(report.totals.total)} (مجموع المعاملات)، والملف السنوي والإقفال ${money(total)} (المجموع المطبوع في التقارير). المعتمد هو المطبوع، فراجع الفرق قبل التسليم.`,
     );
   }
 
