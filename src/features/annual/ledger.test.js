@@ -127,9 +127,12 @@ describe("syncParts", () => {
     expect(upload(ledger, report("1dec to 31dec", [["01/12/2026", "100"]])).conflicts).toBe(1);
   });
 
-  it("asks which total is right when the printed total does not match", () => {
-    const next = upload(emptyLedger(), report("1dec to 1dec", [["01/12/2026", "100"]], { printed: 130 }));
-    expect(december(next.ledger)).toBeNull();
+  it("trusts the printed total over the lines, but never over a stored value", () => {
+    const bad = report("1dec to 1dec", [["01/12/2026", "100"]], { printed: 130 });
+    expect(december(upload(emptyLedger(), bad).ledger)).toBe(130);
+
+    const next = upload(upload(emptyLedger(), report("1dec to 1dec", [["01/12/2026", "90"]])).ledger, bad);
+    expect(december(next.ledger)).toBe(90);
     const [part] = next.ledger.pending;
     const printed = resolvePart(next.ledger, part, "printed");
     expect(december(printed)).toBe(130);

@@ -1,4 +1,4 @@
-import { coveredMonths, reportKey, sameAgent } from "../../lib/parsers";
+import { coveredMonths, reportKey, sameAgent, unassignedOf } from "../../lib/parsers";
 import { round2 } from "../../lib/format";
 import { parseJson } from "../../lib/storage";
 import { reportRange } from "./reportRange";
@@ -55,16 +55,18 @@ function sliceMonth(report, ym) {
   if (days.length === report.days.length) return report;
   const sum = (pick) => round2(days.reduce((s, d) => s + pick(d), 0));
   const total = sum((d) => d.total);
+  const codes = Object.keys(report.totals).filter((code) => code !== "GRAND");
   return {
     ...report,
     days,
-    totals: { MMM: sum((d) => d.MMM), MMR: sum((d) => d.MMR), QQQ: sum((d) => d.QQQ), GRAND: total },
+    totals: { ...Object.fromEntries(codes.map((code) => [code, sum((d) => d[code] ?? 0)])), GRAND: total },
     net: { cash: sum((d) => d.cash), check: sum((d) => d.check) },
     unresolvedRefunds: report.unresolvedRefunds?.filter((r) => ymOf(r.key) === ym),
     dailyTotal: total,
     // المجموع المطبوع لكل المدى، فلا يُقارن بشهر واحد منه.
     reportedTotal: null,
-    unassigned: sum((d) => Math.abs(d.total - d.MMM - d.MMR - d.QQQ)),
+    codeGaps: [],
+    unassigned: unassignedOf(days),
   };
 }
 

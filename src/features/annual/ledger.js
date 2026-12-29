@@ -253,22 +253,23 @@ export function comparePart(ledger, part) {
       days,
       options: {
         keep: { ...cell, days: taken },
-        take,
         ...(printed && { printed }),
+        take,
         ...(extra && { add: extra }),
       },
     };
   }
 
-  if (!days.length && !printed) return { status: "add", cell: take };
+  // المطبوع أصحّ من جمع الأسطر، فيُحفظ هو، والفرق يظهر في تنبيهات التقرير.
+  if (!days.length) return { status: "add", cell: printed ?? take };
   return {
     status: "conflict",
     before,
     days,
     options: {
       keep: printed ? stored : { days: merged, amount: null, from: "report" },
-      take,
       ...(printed && { printed }),
+      take,
     },
   };
 }
