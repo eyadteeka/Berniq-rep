@@ -38,9 +38,11 @@ import {
   toLedgerBackup,
   yearTable,
 } from "./ledger";
+import { parseAgencyStore, removeAgency, yearMatches } from "./agencyStore";
 import StoredReports from "./StoredReports";
 import { removeFromStore } from "./reportStore";
-import { useLedger, useLedgerSync, useReportStore } from "./useLedger";
+import YearMatch from "./YearMatch";
+import { useAgencyStore, useLedger, useLedgerSync, useReportStore } from "./useLedger";
 import "./AnnualPage.css";
 
 const tool = getTool("annual");
@@ -80,6 +82,7 @@ export default function AnnualPage() {
   const { ledger, update } = useLedger();
   const sync = useLedgerSync();
   const store = useReportStore();
+  const agencyStore = useAgencyStore();
   const [archive] = useStored("month_archive", parseArchive);
   const info = useSheetInfo();
   const sheetRef = useRef(null);
@@ -97,6 +100,7 @@ export default function AnnualPage() {
     .sort((a, b) => b - a);
   const table = yearTable(ledger, year);
   const sheet = annualSheet(table);
+  const nameOf = (code) => table.rows.find((r) => codeKey(r.code) === codeKey(code))?.name;
   const closedMonths = partsFromArchive(archive, ledger);
   const pendingHere = ledger.pending.filter((p) => p.year === year);
 
@@ -119,11 +123,13 @@ export default function AnnualPage() {
   const readReports = async () => {
     setBusy(true);
     reset();
-    const { reports, failed } = await parseReportFiles(reportFiles);
+    const { reports, failed, agency } = await parseReportFiles(reportFiles);
+    const unsaved = agency && agencyStore.add(agency);
     setProblems(failed);
-    setWarnings(reportWarnings(reports));
-    sync.addReports(reports);
-    const latest = Math.max(...reports.flatMap((r) => r.days.map((d) => Math.floor(d.key / 10000))));
+    setWarnings([...reportWarnings(reports), ...(agency?.warnings ?? []), ...(unsaved ? [unsaved] : [])]);
+    if (reports.length) sync.addReports(reports);
+    const keys = reports.length ? reports.flatMap((r) => r.days.map((d) => d.key)) : agency ? [agency.to] : [];
+    const latest = Math.max(...keys.map((key) => Math.floor(key / 10000)));
     if (Number.isFinite(latest)) setYear(latest);
     setReportFiles([]);
     setBusy(false);
@@ -155,16 +161,23 @@ export default function AnnualPage() {
     store.update((current) => removeFromStore(current, [reportKey(report)]));
   };
 
+  const removeMonthAgency = (ym, label) => {
+    if (!window.confirm(`حذف أرقام الشامل لشهر ${label}؟ الجدول نفسه لا يتغيّر، ويمكنك رفع الشامل من جديد.`)) return;
+    agencyStore.update((current) => removeAgency(current, ym));
+  };
+
   const restore = async (e) => {
     const [file] = e.target.files;
     e.target.value = "";
     if (!file) return;
     try {
-      const { ledger: backup, reports } = readLedgerBackup(await file.text());
+      const { ledger: backup, reports, agency } = readLedgerBackup(await file.text());
       const hasData = Object.keys(ledger.years).length > 0 || store.reports.length > 0;
       if (hasData && !window.confirm("النسخة الاحتياطية ستحلّ محل السجل السنوي والتقارير المحفوظة الآن كلها. متابعة؟")) return;
       reset();
       const stored = store.update(() => reports);
+      // النسخ القديمة بلا أرقام الشامل، فيبقى المحفوظ منها كما هو.
+      if (agency) agencyStore.update(() => parseAgencyStore(JSON.stringify(agency)));
       edit(() => backup);
       if (!stored) setMessage({ tone: "error", text: "استُرجع الجدول، ولم تُحفظ التقارير: مساحة المتصفح ممتلئة أو محظورة." });
     } catch (err) {
@@ -184,7 +197,7 @@ export default function AnnualPage() {
         <CardHead
           step="1"
           title="إضافة المبيعات"
-          hint="ارفع تقرير يوم أو شهر أو عدة أشهر. الموظف والتاريخ يُعرفان من التقرير نفسه."
+          hint="ارفع تقرير يوم أو شهر أو عدة أشهر، ومعه التقرير الشامل إن أردت المطابقة. الموظف والتاريخ يُعرفان من التقرير نفسه."
         />
         <div className="b-annual__files">
           <div>
@@ -310,7 +323,7 @@ export default function AnnualPage() {
             onClick={() =>
               downloadBlob(
                 "السجل_السنوي_نسخة_احتياطية.json",
-                new Blob([toLedgerBackup(ledger, store.reports)], { type: "application/json" }),
+                new Blob([toLedgerBackup(ledger, store.reports, agencyStore.agency)], { type: "application/json" }),
               )
             }
           >
@@ -326,6 +339,13 @@ export default function AnnualPage() {
         </p>
         {message && <Alert tone={message.tone}>{message.text}</Alert>}
       </Card>
+
+      <YearMatch
+        year={year}
+        months={yearMatches(agencyStore.agency, table, year)}
+        nameOf={nameOf}
+        onRemove={removeMonthAgency}
+      />
 
       {table.rows.length > 0 && (
         <Card>
@@ -374,7 +394,7 @@ export default function AnnualPage() {
       <StoredReports
         reports={store.reports}
         year={year}
-        nameOf={(key) => table.rows.find((r) => codeKey(r.code) === key)?.name}
+        nameOf={nameOf}
         onRemove={removeReport}
       />
     </>

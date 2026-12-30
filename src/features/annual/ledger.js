@@ -418,14 +418,14 @@ export function parseLedger(raw) {
 
 const BACKUP_KIND = "berniq-annual-ledger";
 
-/** reports: التقارير المخزّنة (reportStore) لتنتقل مع السجل إلى جهاز آخر. */
-export const toLedgerBackup = (ledger, reports) =>
-  JSON.stringify({ kind: BACKUP_KIND, version: 1, ledger, reports }, null, 2);
+/** reports وagency: التقارير المخزّنة وأرقام الشامل لتنتقل مع السجل إلى جهاز آخر. */
+export const toLedgerBackup = (ledger, reports, agency) =>
+  JSON.stringify({ kind: BACKUP_KIND, version: 1, ledger, reports, agency }, null, 2);
 
 export function readLedgerBackup(raw) {
   const data = parseJson(raw);
   if (data?.kind !== BACKUP_KIND) throw new Error("هذا ليس ملف نسخة احتياطية من السجل السنوي.");
   const ledger = parseLedger(JSON.stringify(data.ledger ?? {}));
   if (!Object.keys(ledger.years).length) throw new Error("النسخة الاحتياطية لا تحتوي على أي سنة.");
-  return { ledger, reports: parseReportStore(JSON.stringify(data.reports ?? [])) };
+  return { ledger, reports: parseReportStore(JSON.stringify(data.reports ?? [])), agency: data.agency ?? null };
 }

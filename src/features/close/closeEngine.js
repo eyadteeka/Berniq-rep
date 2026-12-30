@@ -1,4 +1,4 @@
-import { MONTHS_AR, money, pad2, round2, toNumber } from "../../lib/format";
+import { MONTHS_AR, daysInMonth, money, pad2, round2, toNumber } from "../../lib/format";
 import {
   aggregateAgents,
   codeKey,
@@ -7,6 +7,7 @@ import {
   reportWarnings,
 } from "../../lib/parsers";
 import { parseJson } from "../../lib/storage";
+import { compareStored, matchReports } from "../annual/agencyStore";
 import { buildEntries } from "../annual/annualEngine";
 
 const monthKey = (year, index) => `${year}-${pad2(index + 1)}`;
@@ -19,14 +20,52 @@ function templateYears(template, fileName) {
   return [...new Set((found ?? []).map(Number))];
 }
 
+/** المطابقة بالشامل المرفوع مع التقارير، وإلا بالمحفوظ من رفعة سابقة، وإلا null. */
+function matchMonth({ month, agency, txnsOf, stored, unique }) {
+  const ym = month.year * 100 + month.index + 1;
+  if (!agency) {
+    if (!stored[ym]) return null;
+    const people = unique
+      .filter((r) => r.agentId)
+      .map((r) => ({
+        code: r.agentId,
+        total: r.totals.GRAND,
+        days: Object.fromEntries(r.days.map((d) => [d.key % 100, d.total])),
+      }));
+    return { ...compareStored(stored[ym], ym, people), saved: true };
+  }
+  const from = ym * 100 + 1;
+  const last = ym * 100 + daysInMonth(month.year, month.index);
+  if (agency.to < from || agency.from > last) return { outside: true };
+  const match = matchReports(agency, unique, txnsOf);
+  return {
+    ...match,
+    full: agency.from <= from && agency.to >= last,
+    from: Math.max(agency.from, from) % 100,
+    to: Math.min(agency.to, last) % 100,
+  };
+}
+
 /**
  * يفحص تقارير الشهر قبل إقفاله.
  * blockers: أرقام لا يمكن الوثوق بها، فلا إقفال ولا تنزيل حتى تُعالج.
  * warnings: تحتاج عين المشرف، ثم يُقفل الشهر بإقرار منه.
  *
  * expected: موظفو آخر شهر مقفل، يُستخدمون لكشف الناقص إن لم يُرفع الملف السنوي.
+ * agency, txnsOf: التقرير الشامل ومعاملات التقارير كما أعادها parseReportFiles.
+ * stored: أرقام الشامل المحفوظة (agencyStore). managerSign: ساين مدير المحطة، بلا تقرير عمدًا.
  */
-export function reviewMonth({ reports, failed = [], template = null, templateFile = "", expected = [] }) {
+export function reviewMonth({
+  reports,
+  failed = [],
+  template = null,
+  templateFile = "",
+  expected = [],
+  agency = null,
+  txnsOf = new Map(),
+  stored = {},
+  managerSign = "",
+}) {
   const { unique } = dropDuplicateReports(reports);
   const { entries: raw, problems, notes } = buildEntries(reports);
   const roster = template ? template.employees : expected;
@@ -59,10 +98,28 @@ export function reviewMonth({ reports, failed = [], template = null, templateFil
     );
   }
 
+  let match = blockers.length ? null : matchMonth({ month, agency, txnsOf, stored, unique });
+  if (match?.outside) {
+    blockers.push(`التقرير الشامل المرفوع لا يغطي ${month.label}.`);
+    match = null;
+  }
+  const different = match?.agents.filter((a) => a.status === "different") ?? [];
+  different.forEach((a) =>
+    blockers.push(`${nameOf(a.agentId)}: لا يطابق الشامل بفرق ${money(a.diff)}. التفصيل في بطاقة المطابقة أدناه.`),
+  );
+  if (match) {
+    warnings.push(...match.warnings);
+    if (!match.full) {
+      warnings.push(
+        `الشامل يغطي من يوم ${match.from} إلى يوم ${match.to} فقط، فبقية أيام ${month.label} لم تُراجع معه.`,
+      );
+    }
+  }
+
   const checklist = entries.map((e) => {
     const own = unique.filter((r) => r.agentId && sameCode(r.agentId, e.code));
     const known = !template || roster.some((x) => sameCode(x.code, e.code));
-    const status = !known ? "unknown" : reportWarnings(own).length ? "check" : "ok";
+    const status = different.some((a) => sameCode(a.agentId, e.code)) ? "different" : !known ? "unknown" : reportWarnings(own).length ? "check" : "ok";
     return { code: e.code, name: e.name, total: e.total, status };
   });
 
@@ -76,6 +133,12 @@ export function reviewMonth({ reports, failed = [], template = null, templateFil
   missing.forEach((e) => checklist.push({ code: e.code, name: e.name, total: null, status: "missing" }));
 
   if (missing.length) warnings.push(`لم يصل تقرير: ${missing.map((e) => e.name).join("، ")}.`);
+  match?.agents
+    .filter((a) => a.status === "missing" && a.agency && !sameCode(a.agentId, managerSign))
+    .filter((a) => !missing.some((e) => sameCode(e.code, a.agentId)))
+    .forEach((a) =>
+      warnings.push(`الساين ${a.agentId} له ${money(a.agency)} في الشامل، ولا يوجد تقرير له بين الملفات.`),
+    );
   const unknown = checklist.filter((c) => c.status === "unknown");
   if (unknown.length) {
     warnings.push(`أكواد غير موجودة في الملف السنوي ولن تُكتب فيه: ${unknown.map((c) => c.code).join("، ")}.`);
@@ -96,6 +159,7 @@ export function reviewMonth({ reports, failed = [], template = null, templateFil
     agents: unique,
     report,
     total,
+    match,
   };
 }
 
@@ -168,6 +232,13 @@ export function mergeArchives(current, incoming) {
     if (!merged[key] || r.closedAt > merged[key].closedAt) merged[key] = r;
   });
   return merged;
+}
+
+/** حالة شهر مقفل مع الشامل المحفوظ. تُحسب عند العرض، فتتغيّر إن رُفع شامل أحدث. */
+export function recordStatus(record, stored) {
+  const ym = record.year * 100 + record.index + 1;
+  if (!stored[ym]) return "none";
+  return compareStored(stored[ym], ym, record.agents.map((a) => ({ ...a, days: null }))).status;
 }
 
 export const archiveList = (archive) =>

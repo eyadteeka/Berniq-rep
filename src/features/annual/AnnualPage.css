@@ -98,3 +98,5 @@
   cursor: pointer;
 }
 .b-ledger__remove:hover { background: var(--danger-bg); color: var(--danger); }
+
+.b-annual__match { margin-top: var(--sp-4); }

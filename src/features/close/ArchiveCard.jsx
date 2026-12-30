@@ -6,11 +6,12 @@ import DataTable from "../../components/ui/DataTable";
 import { IconDownload, IconTrash, IconUpload } from "../../components/ui/Icons";
 import { downloadBlob } from "../../lib/download";
 import { formatDate } from "../../lib/format";
-import { archiveList, mergeArchives, readBackup, toBackup } from "./closeEngine";
+import { MATCH_LABELS } from "../annual/agencyStore";
+import { archiveList, mergeArchives, readBackup, recordStatus, toBackup } from "./closeEngine";
 
 const dateOnly = (iso) => (iso ? formatDate(new Date(iso)) : "—");
 
-export default function ArchiveCard({ archive, onSave }) {
+export default function ArchiveCard({ archive, agency, onSave }) {
   const inputRef = useRef(null);
   const [message, setMessage] = useState(null);
   const months = archiveList(archive);
@@ -53,6 +54,7 @@ export default function ArchiveCard({ archive, onSave }) {
             { id: "label", header: "الشهر", strong: true },
             { id: "total", header: "الإجمالي", kind: "money" },
             { id: "agents", header: "الموظفون" },
+            { id: "match", header: "الشامل" },
             { id: "closed", header: "تاريخ الإقفال" },
             { id: "remove", header: "حذف", kind: "raw" },
           ]}
@@ -61,6 +63,7 @@ export default function ArchiveCard({ archive, onSave }) {
             label: m.label,
             total: m.total,
             agents: m.agents.length,
+            match: MATCH_LABELS[recordStatus(m, agency)],
             closed: dateOnly(m.closedAt),
             remove: (
               <button

@@ -19,5 +19,6 @@
 }
 
 .b-sales__match { margin-top: var(--sp-4); }
+.b-sales__sign { margin-top: var(--sp-2); }
 
 .b-sales__stored { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-3); margin-top: var(--sp-5); }

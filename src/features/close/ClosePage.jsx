@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import PageHeader from "../../components/layout/PageHeader";
 import { Card, CardHead, CardActions } from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
@@ -18,7 +18,8 @@ import {
   readAnnualTemplate,
 } from "../annual/annualEngine";
 import LedgerSync from "../annual/LedgerSync";
-import { useLedgerSync } from "../annual/useLedger";
+import { useAgencyStore, useLedgerSync, useManagerSign } from "../annual/useLedger";
+import ReconcileCard from "../sales/ReconcileCard";
 import SalesSheetCard from "../sales/SalesSheetCard";
 import { useSheetInfo } from "../shared/useSheetInfo";
 import ArchiveCard from "./ArchiveCard";
@@ -30,6 +31,7 @@ const tool = getTool("close");
 const STATUS = {
   ok: { label: "سليم", tone: "ok" },
   check: { label: "راجع المجموع", tone: "warn" },
+  different: { label: "لا يطابق الشامل", tone: "error" },
   unknown: { label: "ليس في الملف السنوي", tone: "warn" },
   missing: { label: "لم يصل", tone: "error" },
   blocked: { label: "تقارير متضاربة", tone: "error" },
@@ -68,7 +70,7 @@ export default function ClosePage() {
   const [templateFiles, setTemplateFiles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [templateError, setTemplateError] = useState(null);
-  // checked: { review, template } — نتيجة آخر فحص، تُلغى مع أي تغيير في الملفات.
+  // checked: مدخلات reviewMonth — نتيجة آخر فحص، تُلغى مع أي تغيير في الملفات.
   const [checked, setChecked] = useState(null);
   const [accepted, setAccepted] = useState(false);
   const [message, setMessage] = useState(null);
@@ -77,6 +79,8 @@ export default function ClosePage() {
   const info = useSheetInfo();
 
   const sync = useLedgerSync();
+  const agencyStore = useAgencyStore();
+  const { sign } = useManagerSign();
 
   const reset = () => {
     sync.clear();
@@ -101,20 +105,30 @@ export default function ClosePage() {
       }
     }
 
-    const { reports, failed } = await parseReportFiles(reportFiles);
-    const review = reviewMonth({
+    const { reports, failed, agency, txnsOf } = await parseReportFiles(reportFiles);
+    if (agency && !reports.length) failed.push("التقرير الشامل وصل وحده. ارفع معه تقارير الموظفين.");
+    const unsaved = agency && reports.length ? agencyStore.add(agency) : null;
+    setChecked({
       reports,
       failed,
+      agency,
+      txnsOf,
+      stored: agencyStore.agency,
       template,
       templateFile: templateFiles[0]?.name,
       expected: archiveList(archive)[0]?.agents ?? [],
     });
-    setChecked({ review, template });
+    if (unsaved && !agency.warnings.length) setMessage({ tone: "error", text: unsaved });
     sync.addReports(reports);
     setBusy(false);
   };
 
-  const { review, template } = checked ?? {};
+  // ساين المدير قد يُحدَّد بعد الفحص، فتُعاد المراجعة به دون قراءة الملفات من جديد.
+  const review = useMemo(
+    () => checked && reviewMonth({ ...checked, managerSign: sign }),
+    [checked, sign],
+  );
+  const template = checked?.template;
   const month = review?.month;
   const blocked = Boolean(review?.blockers.length);
   const needsConsent = Boolean(review?.warnings.length);
@@ -166,10 +180,10 @@ export default function ClosePage() {
       />
 
       <Card>
-        <CardHead step="1" title="ملفات الشهر" hint="الشهر يُعرف من التقارير نفسها، فلا تحتاج لاختياره." />
+        <CardHead step="1" title="ملفات الشهر" hint="الشهر يُعرف من التقارير نفسها، فلا تحتاج لاختياره. أضف معها التقرير الشامل لمطابقتها به قبل الإقفال." />
         <div className="b-close__files">
           <FileDrop
-            label="تقارير Videcom لكل الموظفين (PDF)"
+            label="تقارير Videcom لكل الموظفين، والشامل (PDF)"
             multiple
             files={reportFiles}
             disabled={busy}
@@ -272,6 +286,8 @@ export default function ClosePage() {
         </Card>
       )}
 
+      {review?.match && <ReconcileCard match={review.match} />}
+
       <LedgerSync sync={sync} />
 
       {ready && (
@@ -337,6 +353,12 @@ export default function ClosePage() {
               </Alert>
             )}
 
+            {!review.match && (
+              <Alert tone="info" title="لم يُرفع التقرير الشامل لهذا الشهر">
+                يمكنك الإقفال الآن، ويظهر الشهر بعلامة «لم يُراجع مع الشامل» حتى ترفعه في أي أداة.
+              </Alert>
+            )}
+
             <CardActions>
               <Button icon={IconClose} onClick={close}>
                 {saved ? `تحديث إقفال ${month.label}` : `إقفال ${month.label}`}
@@ -357,7 +379,7 @@ export default function ClosePage() {
         </>
       )}
 
-      <ArchiveCard archive={archive} onSave={saveArchive} />
+      <ArchiveCard archive={archive} agency={agencyStore.agency} onSave={saveArchive} />
     </>
   );
 }

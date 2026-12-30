@@ -4,10 +4,12 @@ import {
   mergeArchives,
   parseArchive,
   readBackup,
+  recordStatus,
   reviewMonth,
   toBackup,
   toRecord,
 } from "./closeEngine";
+import { addAgency } from "../annual/agencyStore";
 import { parseAnnualSheet } from "../annual/annualEngine";
 import { parseAgentFopLines } from "../../lib/parsers";
 import { MONTH_KEYS } from "../../lib/format";
@@ -125,5 +127,58 @@ describe("compareMonth", () => {
     const review = reviewMonth({ reports: [report("MRA01", "a.pdf", [["05/01/2027", "10"]])] });
     const december = { label: "ديسمبر 2026", total: 40, agents: [{ code: "MRA01", name: "Ali", total: 40 }] };
     expect(compareMonth({ review, archive: { "2026-12": december } }).previous.total).toBe(40);
+  });
+});
+
+describe("matching the comprehensive report", () => {
+  // حجوزات ورموز وهمية.
+  const txnsOf = (reports) =>
+    new Map(reports.map((r) => [r, r.days.map((d) => ({ rloc: "AB12CD", day: { display: d.date }, amount: d.total }))]));
+  const agency = (sales, from = 20260801, to = 20260831) => ({
+    from,
+    to,
+    warnings: [],
+    txns: sales.map(([key, agentId, amount]) => ({ key, agentId, amount, currency: "LYD", rloc: "AB12CD", date: "" })),
+  });
+  const full = [[20260801, "MRA01", 100], [20260802, "MRA02", 50]];
+  const run = (sales, more = {}, period = []) => {
+    const reports = [ali(), sara()];
+    return reviewMonth({ reports, agency: agency(sales, ...period), txnsOf: txnsOf(reports), ...more });
+  };
+
+  it("passes a month that matches it", () => {
+    const review = run(full);
+    expect(review.blockers).toEqual([]);
+    expect(review.warnings).toEqual([]);
+    expect(review.match).toMatchObject({ diff: 0, full: true });
+  });
+
+  it("stops the closing when an agent differs", () => {
+    const review = run([full[0], [20260802, "MRA02", 55]]);
+    expect(review.blockers).toHaveLength(1);
+    expect(review.blockers[0]).toContain("MRA02");
+    expect(statuses(review).MRA02).toBe("different");
+  });
+
+  it("asks about a sign without a report, unless it is the station manager's", () => {
+    const sales = [...full, [20260803, "MGR99", 5]];
+    expect(run(sales).warnings.join()).toContain("MGR99");
+    const known = run(sales, { managerSign: "mgr99" });
+    expect(known.warnings).toEqual([]);
+    expect(known.match.diff).toBe(5);
+  });
+
+  it("refuses one for another month and says which days a short one covers", () => {
+    expect(run(full, {}, [20260701, 20260731]).blockers.join()).toContain("لا يغطي");
+    expect(run(full, {}, [20260801, 20260815]).warnings.join()).toContain("15");
+  });
+
+  it("uses the month out of a yearly one, and the stored figures when none is uploaded", () => {
+    expect(run([...full, [20260901, "MRA01", 900]], {}, [20260101, 20261231])).toMatchObject({ blockers: [], warnings: [] });
+    const stored = addAgency({}, agency(full));
+    const review = reviewMonth({ reports: [ali(), sara()], stored });
+    expect(review.match).toMatchObject({ saved: true, status: "matched", diff: 0 });
+    expect(recordStatus(toRecord(review, ""), stored)).toBe("matched");
+    expect(recordStatus(toRecord(review, ""), {})).toBe("none");
   });
 });
