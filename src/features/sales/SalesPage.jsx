@@ -20,11 +20,14 @@ import {
   sameAgent,
   PAYMENT_COLUMNS,
 } from "../../lib/parsers";
+import { readAgencyReport, reconcile } from "../../lib/agencyReport";
 import { money } from "../../lib/format";
 import { getTool } from "../../data/tools";
 import SalesSheetCard from "./SalesSheetCard";
+import ReconcileCard from "./ReconcileCard";
 import LedgerSync from "../annual/LedgerSync";
 import { useLedgerSync, useReportStore } from "../annual/useLedger";
+import { reportRange } from "../annual/reportRange";
 import { monthReports, storedMonths } from "../annual/reportStore";
 import { Field, Select } from "../../components/ui/Field";
 import { salesSheet } from "./salesSheet";
@@ -51,6 +54,18 @@ function collectWarnings(unique, duplicates) {
   return [...warnings, ...reportWarnings(unique)];
 }
 
+/** يطابق التقارير المعروضة بالشامل المرفوع معها. */
+function matchAgency(agency, unique, txnsOf) {
+  return reconcile(
+    agency,
+    unique.map((r) => {
+      const [from, to] = r.days.length ? reportRange(r) : [agency.from, agency.to];
+      const txns = txnsOf.get(r).map((t) => ({ rloc: t.rloc, date: t.day.display, amount: t.amount }));
+      return { agentId: r.agentId, total: r.totals.GRAND, from, to, txns };
+    }),
+  );
+}
+
 export default function SalesPage() {
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -58,6 +73,7 @@ export default function SalesPage() {
   const [agents, setAgents] = useState([]);
   const [problems, setProblems] = useState([]);
   const [warnings, setWarnings] = useState([]);
+  const [match, setMatch] = useState(null);
 
   const sync = useLedgerSync();
   const { reports: stored } = useReportStore();
@@ -70,6 +86,7 @@ export default function SalesPage() {
     setProblems([]);
     setWarnings([]);
     setReport(null);
+    setMatch(null);
   };
 
   // تغيير الملفات يلغي التقرير المعروض، حتى لا يُصدَّر تقرير لا يطابق القائمة.
@@ -90,9 +107,16 @@ export default function SalesPage() {
     setBusy(true);
     reset();
 
-    const { reports, failed } = await parseReportFiles(files);
+    let agency = null;
+    const { reports, failed, txnsOf } = await parseReportFiles(files, (lines) => {
+      if (agency) throw new Error("رُفع أكثر من تقرير شامل. اترك واحدًا فقط للمدة نفسها.");
+      agency = readAgencyReport(lines);
+    });
+    const unique = show(reports);
+    if (agency && !unique.length) failed.push("التقرير الشامل وصل وحده. ارفع معه تقارير الموظفين لتتم المطابقة.");
+    else if (agency) setMatch(matchAgency(agency, unique, txnsOf));
     setProblems(failed);
-    sync.addReports(show(reports));
+    if (unique.length) sync.addReports(unique);
     setBusy(false);
   };
 
@@ -111,7 +135,7 @@ export default function SalesPage() {
       />
 
       <Card>
-        <CardHead step="1" title="تقارير الموظفين" hint="Sales Report by Agent + FOP — ملف PDF لكل موظف. الجدول يعرض كل أيام الشهر، واليوم الخالي من المبيعات يظهر بصفر." />
+        <CardHead step="1" title="تقارير الموظفين" hint="Sales Report by Agent + FOP — ملف PDF لكل موظف. أضف معها التقرير الشامل (Agency Sales & Commission Report) إن أردت مطابقتها به." />
         <FileDrop
           label="تقارير المبيعات (PDF)"
           multiple
@@ -180,6 +204,8 @@ export default function SalesPage() {
               </ul>
             </Alert>
           )}
+
+          {match && <ReconcileCard match={match} />}
 
           <Card>
             <CardHead
