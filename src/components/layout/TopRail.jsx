@@ -26,7 +26,8 @@ export default function TopRail({ view, onNavigate, offline }) {
               aria-current={view === tool.id ? "page" : undefined}
             >
               <span className="b-rail__code">{tool.code}</span>
-              <span className="b-rail__tabName">{tool.name}</span>
+              <span className="b-rail__tabName is-full">{tool.name}</span>
+              <span className="b-rail__tabName is-short">{tool.short}</span>
             </button>
           ))}
         </nav>

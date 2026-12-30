@@ -4,6 +4,7 @@ import HomePage from "./features/HomePage";
 import ClosePage from "./features/close/ClosePage";
 import SchedulePage from "./features/schedule/SchedulePage";
 import SalesPage from "./features/sales/SalesPage";
+import WeeklyPage from "./features/weekly/WeeklyPage";
 import AnnualPage from "./features/annual/AnnualPage";
 import { vendorsReady } from "./lib/vendors";
 import "./App.css";
@@ -13,6 +14,7 @@ const VIEWS = {
   close: ClosePage,
   schedule: SchedulePage,
   sales: SalesPage,
+  weekly: WeeklyPage,
   annual: AnnualPage,
 };
 

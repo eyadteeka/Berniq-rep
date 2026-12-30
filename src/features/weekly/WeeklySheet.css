@@ -1,0 +1,28 @@
+/* ألوان نموذج المكتب، ثابتة لأنها ورقة مطبوعة */
+.b-week { gap: 26px; }
+.b-week .b-sheet__head { margin-bottom: 0; }
+.b-week__date { text-align: center; font-size: 14px; font-weight: 700; }
+
+.b-week__table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; }
+.b-week__table th,
+.b-week__table td {
+  height: 27px;
+  padding: 1px 4px;
+  border: 1px solid #000;
+  text-align: center;
+  vertical-align: middle;
+  font-weight: 700;
+}
+.b-week__list { width: 58%; }
+.b-week__compare { width: 76%; }
+
+.b-week__table .is-title { height: 31px; background: #e7e6e6; font-size: 16px; }
+.b-week__table .is-navy > * { background: #1f4e78; color: #fff; }
+.b-week__table .is-slate > * { background: #8497b0; }
+.b-week__table .is-grey > * { background: #e7e6e6; }
+.b-week__table .is-sky { background: #bdd7ee; }
+.b-week__table .is-blue { background: #9bc2e6; }
+.b-week__table .is-green { background: #a9d08e; }
+.b-week__table .is-ltr { direction: ltr; }
+
+.b-week__sign { margin-top: 10px; padding-inline-start: 45%; text-align: center; font-size: 15px; font-weight: 700; line-height: 1.7; }

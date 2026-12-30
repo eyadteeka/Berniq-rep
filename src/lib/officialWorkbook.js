@@ -140,7 +140,7 @@ export function buildOfficialWorkbook(sheets, logo) {
 }
 
 /** في ملف البناء تكون الصورة data URL جاهزة، وفي وضع التطوير رابطًا يُقرأ أولًا. */
-async function loadLogo() {
+export async function loadLogo() {
   if (logoUrl.startsWith("data:")) return logoUrl;
   const blob = await (await fetch(logoUrl)).blob();
   return new Promise((resolve, reject) => {

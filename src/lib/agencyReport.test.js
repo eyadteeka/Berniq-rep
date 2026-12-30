@@ -34,7 +34,19 @@ describe("readAgencyReport", () => {
     expect(isAgencyReport(lines)).toBe(true);
     const r = readAgencyReport(lines);
     expect(r).toMatchObject({ from: 20261201, to: 20261230, printed: { LYD: 1234.5 }, skipped: 0 });
-    expect(r.txns).toEqual([{ rloc: "AA1BB2", key: 20261201, date: "01/12/2026", currency: "LYD", amount: 1234.5, agentId: "1111AA" }]);
+    expect(r.txns).toEqual([
+      {
+        rloc: "AA1BB2",
+        route: "MRA-TUN",
+        status: "ETKT",
+        ticket: "2300000001",
+        key: 20261201,
+        date: "01/12/2026",
+        currency: "LYD",
+        amount: 1234.5,
+        agentId: "1111AA",
+      },
+    ]);
   });
 
   it("refuses a copy whose last columns are cut off", () => {

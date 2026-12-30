@@ -10,7 +10,8 @@ import { money, parseDayKey, round2, toNumber } from "./format";
  *    اسم المسافر لا يُقرأ ولا يُحفظ.                                     *
  * ------------------------------------------------------------------ */
 
-const ROW = /\b([A-Z0-9]{6}) [A-Z]{3}-[A-Z]{3} \(\w*\) [A-Z0-9]{2}\d+ \d{2}\/\d{2}\/\d{4} (.+)$/;
+const ROW = /\b([A-Z0-9]{6}) ([A-Z]{3}-[A-Z]{3}) \(\w*\) [A-Z0-9]{2}\d+ \d{2}\/\d{2}\/\d{4} (.+)$/;
+const TICKET = /^(\d{10})\/\d+\b/;
 const isAmount = (token) => /^-?[\d,]*\.?\d+$/.test(token);
 const sum = (list, pick) => round2(list.reduce((s, x) => s + pick(x), 0));
 
@@ -45,6 +46,9 @@ export function readAgencyReport(lines) {
     const issued = line.match(/^\d{3} (\d{2}\/\d{2}\/\d{4})$/);
     if (issued) day = parseDayKey(issued[1]);
 
+    const ticket = line.match(TICKET);
+    if (ticket && txns.length) txns.at(-1).ticket ??= ticket[1];
+
     const totals = line.match(/^TOTALS for ([A-Z]{3}) (.+)$/);
     if (totals) printed[totals[1]] = toNumber(totals[2].split(" ").at(-2));
 
@@ -55,13 +59,23 @@ export function readAgencyReport(lines) {
       return;
     }
     // بعد الحالة أرقام متتابعة آخرها NetFare ثم W/Tax، ويليها رمز الموظف.
-    const cells = row[2].split(" ").slice(1);
+    const [status, ...cells] = row[3].split(" ");
     const at = cells.findIndex((c) => !isAmount(c));
     if (at < 2 || !currency || !day) {
       skipped += 1;
       return;
     }
-    txns.push({ rloc: row[1], key: day.key, date: day.display, currency, amount: toNumber(cells[at - 2]), agentId: cells[at] });
+    txns.push({
+      rloc: row[1],
+      route: row[2],
+      status,
+      ticket: null,
+      key: day.key,
+      date: day.display,
+      currency,
+      amount: toNumber(cells[at - 2]),
+      agentId: cells[at],
+    });
   });
 
   if (!txns.length) throw new Error("لم يُعثر على مبيعات في التقرير الشامل.");

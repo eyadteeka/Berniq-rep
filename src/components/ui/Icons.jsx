@@ -90,6 +90,15 @@ export const IconClose = (p) => (
   </Icon>
 );
 
+/** تقويم فيه صف واحد مظلّل: التقرير الأسبوعي */
+export const IconWeek = (p) => (
+  <Icon {...p}>
+    <rect x="3" y="5" width="18" height="16" rx="3" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+    <rect x="6.5" y="13.5" width="11" height="3.5" rx="1" />
+  </Icon>
+);
+
 export const IconCheck = (p) => (
   <Icon {...p}>
     <path d="m5 12.5 4.5 4.5L19 7" />
