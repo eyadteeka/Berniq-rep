@@ -1,4 +1,5 @@
 import { extractLinesFromFile } from "./pdfText";
+import { isAgencyReport } from "./agencyReport";
 import { toNumber, parseDayKey, round2, money, daysInMonth, pad2, MONTHS_AR } from "./format";
 
 /* ------------------------------------------------------------------ *
@@ -274,8 +275,8 @@ export function buildReports(raws) {
   );
 }
 
-async function readAgentFopFile(file) {
-  const raw = readAgentFopLines(await extractLinesFromFile(file));
+function readAgentFopFile(file, lines) {
+  const raw = readAgentFopLines(lines);
   if (!raw.txns.length && !raw.grand && !Object.values(raw.printed).some(Boolean)) {
     throw new Error(
       `${file.name}: لم يُعثر على معاملات — تأكد أنه تصدير "Sales Report by Agent + FOP".`,
@@ -284,20 +285,33 @@ async function readAgentFopFile(file) {
   return raw;
 }
 
-/** يقرأ مجموعة ملفات؛ الملف التالف لا يوقف البقية بل يعود في failed. */
-export async function parseReportFiles(files) {
+/**
+ * يقرأ مجموعة ملفات؛ الملف التالف لا يوقف البقية بل يعود في failed.
+ * onAgency: يستلم أسطر التقرير الشامل إن وُجد بينها. الأداة التي لا تمرّره لا تستعمل الشامل.
+ * txnsOf: معاملات كل تقرير للمطابقة، خارج التقرير نفسه حتى لا تُحفظ في المتصفح.
+ */
+export async function parseReportFiles(files, onAgency) {
   const raws = [];
   const names = [];
   const failed = [];
   for (const file of files) {
     try {
-      raws.push(await readAgentFopFile(file));
-      names.push(file.name);
+      const lines = await extractLinesFromFile(file);
+      if (isAgencyReport(lines)) {
+        if (!onAgency) {
+          throw new Error("هذا هو التقرير الشامل. ارفعه مع تقارير الموظفين في «المبيعات اليومية» لمطابقتها به.");
+        }
+        onAgency(lines);
+      } else {
+        raws.push(readAgentFopFile(file, lines));
+        names.push(file.name);
+      }
     } catch (err) {
       failed.push(err.message.includes(file.name) ? err.message : `${file.name}: ${err.message}`);
     }
   }
-  return { reports: buildReports(raws).map((r, i) => ({ ...r, file: names[i] })), failed };
+  const reports = buildReports(raws).map((r, i) => ({ ...r, file: names[i] }));
+  return { reports, failed, txnsOf: new Map(reports.map((r, i) => [r, raws[i].txns])) };
 }
 
 /** هوية التقرير من محتواه لا من اسم ملفه. */
