@@ -211,7 +211,11 @@ describe("storage", () => {
     const ledger = upload(upload(emptyLedger(), first).ledger, report("1dec to 1dec", [["01/12/2026", "1"]])).ledger;
     expect(ledger.pending).toHaveLength(1);
     expect(parseLedger(JSON.stringify(ledger))).toEqual(ledger);
-    expect(readLedgerBackup(toLedgerBackup(ledger, [first]))).toEqual({ ledger, reports: [first] });
+    expect(readLedgerBackup(toLedgerBackup(ledger, [first], { 202612: { 1: {} } }))).toEqual({
+      ledger,
+      reports: [first],
+      agency: { 202612: { 1: {} } },
+    });
     expect(() => readLedgerBackup("{}")).toThrow();
     expect(parseLedger("junk")).toEqual(emptyLedger());
     expect(

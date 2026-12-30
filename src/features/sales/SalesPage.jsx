@@ -20,14 +20,13 @@ import {
   sameAgent,
   PAYMENT_COLUMNS,
 } from "../../lib/parsers";
-import { readAgencyReport, reconcile } from "../../lib/agencyReport";
 import { money } from "../../lib/format";
 import { getTool } from "../../data/tools";
 import SalesSheetCard from "./SalesSheetCard";
 import ReconcileCard from "./ReconcileCard";
 import LedgerSync from "../annual/LedgerSync";
-import { useLedgerSync, useReportStore } from "../annual/useLedger";
-import { reportRange } from "../annual/reportRange";
+import { useAgencyStore, useLedgerSync, useReportStore } from "../annual/useLedger";
+import { matchReports } from "../annual/agencyStore";
 import { monthReports, storedMonths } from "../annual/reportStore";
 import { Field, Select } from "../../components/ui/Field";
 import { salesSheet } from "./salesSheet";
@@ -54,18 +53,6 @@ function collectWarnings(unique, duplicates) {
   return [...warnings, ...reportWarnings(unique)];
 }
 
-/** يطابق التقارير المعروضة بالشامل المرفوع معها. */
-function matchAgency(agency, unique, txnsOf) {
-  return reconcile(
-    agency,
-    unique.map((r) => {
-      const [from, to] = r.days.length ? reportRange(r) : [agency.from, agency.to];
-      const txns = txnsOf.get(r).map((t) => ({ rloc: t.rloc, date: t.day.display, amount: t.amount }));
-      return { agentId: r.agentId, total: r.totals.GRAND, from, to, txns };
-    }),
-  );
-}
-
 export default function SalesPage() {
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -76,6 +63,7 @@ export default function SalesPage() {
   const [match, setMatch] = useState(null);
 
   const sync = useLedgerSync();
+  const agencyStore = useAgencyStore();
   const { reports: stored } = useReportStore();
   const months = storedMonths(stored);
   const [picked, setPicked] = useState(null);
@@ -107,14 +95,14 @@ export default function SalesPage() {
     setBusy(true);
     reset();
 
-    let agency = null;
-    const { reports, failed, txnsOf } = await parseReportFiles(files, (lines) => {
-      if (agency) throw new Error("رُفع أكثر من تقرير شامل. اترك واحدًا فقط للمدة نفسها.");
-      agency = readAgencyReport(lines);
-    });
+    const { reports, failed, agency, txnsOf } = await parseReportFiles(files);
     const unique = show(reports);
     if (agency && !unique.length) failed.push("التقرير الشامل وصل وحده. ارفع معه تقارير الموظفين لتتم المطابقة.");
-    else if (agency) setMatch(matchAgency(agency, unique, txnsOf));
+    else if (agency) {
+      setMatch(matchReports(agency, unique, txnsOf));
+      const unsaved = agencyStore.add(agency);
+      if (unsaved) setWarnings((list) => [...list, unsaved]);
+    }
     setProblems(failed);
     if (unique.length) sync.addReports(unique);
     setBusy(false);

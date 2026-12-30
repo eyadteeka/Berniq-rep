@@ -57,15 +57,38 @@ export function readAgencyReport(lines) {
     // بعد الحالة أرقام متتابعة آخرها NetFare ثم W/Tax، ويليها رمز الموظف.
     const cells = row[2].split(" ").slice(1);
     const at = cells.findIndex((c) => !isAmount(c));
-    if (at < 2 || !currency) {
+    if (at < 2 || !currency || !day) {
       skipped += 1;
       return;
     }
-    txns.push({ rloc: row[1], date: day?.display ?? "", currency, amount: toNumber(cells[at - 2]), agentId: cells[at] });
+    txns.push({ rloc: row[1], key: day.key, date: day.display, currency, amount: toNumber(cells[at - 2]), agentId: cells[at] });
   });
 
   if (!txns.length) throw new Error("لم يُعثر على مبيعات في التقرير الشامل.");
-  return { from: headerDay(header, "Start Date"), to: headerDay(header, "End Date"), txns, printed, skipped };
+  // إن لم تُقرأ المدة من العنوان فهي ما بين أول بيع وآخره.
+  const keys = txns.map((t) => t.key);
+  return {
+    from: headerDay(header, "Start Date") ?? Math.min(...keys),
+    to: headerDay(header, "End Date") ?? Math.max(...keys),
+    txns,
+    printed,
+    skipped,
+    warnings: agencyWarnings({ txns, printed, skipped }),
+  };
+}
+
+/** ما يمنع الوثوق بالشامل: أسطر لم تُقرأ، أو مجموع لا يطابق المطبوع أسفله. */
+function agencyWarnings({ txns, printed, skipped }) {
+  const out = [];
+  const total = sum(txns, (t) => t.amount);
+  const expected = sum(Object.values(printed), (v) => v);
+  if (skipped) out.push(`${skipped} سطر في الشامل تعذّرت قراءته ولم يُحسب.`);
+  if (!Object.keys(printed).length) {
+    out.push("لم يُعثر على المجموع المطبوع أسفل الشامل. ربما الملف ناقص الصفحات.");
+  } else if (Math.abs(expected - total) >= 0.01) {
+    out.push(`مجموع أسطر الشامل (${money(total)}) لا يطابق مجموعه المطبوع (${money(expected)}).`);
+  }
+  return out;
 }
 
 /** الحجوزات التي لا تتساوى قيمها بين الطرفين، بعد حذف كل قيمتين متطابقتين. */
@@ -118,19 +141,10 @@ export function reconcile(agency, reports) {
 
   const total = sum(agents, (a) => a.agency);
   const reported = sum(agents, (a) => a.report ?? 0);
-  const printed = sum(Object.values(agency.printed), (v) => v);
   const foreign = [...new Set(agency.txns.map((t) => t.currency))]
     .filter((c) => c !== "LYD")
     .map((currency) => ({ currency, amount: sum(agency.txns.filter((t) => t.currency === currency), (t) => t.amount) }))
     .filter((f) => f.amount);
-
-  const warnings = [];
-  if (agency.skipped) warnings.push(`${agency.skipped} سطر في الشامل تعذّرت قراءته ولم يُحسب.`);
-  if (!Object.keys(agency.printed).length) {
-    warnings.push("لم يُعثر على المجموع المطبوع أسفل الشامل. ربما الملف ناقص الصفحات.");
-  } else if (Math.abs(printed - total) >= 0.01) {
-    warnings.push(`مجموع أسطر الشامل (${money(total)}) لا يطابق مجموعه المطبوع (${money(printed)}).`);
-  }
 
   return {
     agents: agents.sort((a, b) => b.agency - a.agency),
@@ -138,6 +152,6 @@ export function reconcile(agency, reports) {
     reported,
     diff: round2(total - reported),
     foreign,
-    warnings,
+    warnings: agency.warnings,
   };
 }

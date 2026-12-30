@@ -1,5 +1,5 @@
 import { extractLinesFromFile } from "./pdfText";
-import { isAgencyReport } from "./agencyReport";
+import { isAgencyReport, readAgencyReport } from "./agencyReport";
 import { toNumber, parseDayKey, round2, money, daysInMonth, pad2, MONTHS_AR } from "./format";
 
 /* ------------------------------------------------------------------ *
@@ -287,21 +287,20 @@ function readAgentFopFile(file, lines) {
 
 /**
  * يقرأ مجموعة ملفات؛ الملف التالف لا يوقف البقية بل يعود في failed.
- * onAgency: يستلم أسطر التقرير الشامل إن وُجد بينها. الأداة التي لا تمرّره لا تستعمل الشامل.
+ * agency: التقرير الشامل إن وُجد بينها، أو null.
  * txnsOf: معاملات كل تقرير للمطابقة، خارج التقرير نفسه حتى لا تُحفظ في المتصفح.
  */
-export async function parseReportFiles(files, onAgency) {
+export async function parseReportFiles(files) {
   const raws = [];
   const names = [];
   const failed = [];
+  let agency = null;
   for (const file of files) {
     try {
       const lines = await extractLinesFromFile(file);
       if (isAgencyReport(lines)) {
-        if (!onAgency) {
-          throw new Error("هذا هو التقرير الشامل. ارفعه مع تقارير الموظفين في «المبيعات اليومية» لمطابقتها به.");
-        }
-        onAgency(lines);
+        if (agency) throw new Error("رُفع أكثر من تقرير شامل. اترك واحدًا فقط.");
+        agency = readAgencyReport(lines);
       } else {
         raws.push(readAgentFopFile(file, lines));
         names.push(file.name);
@@ -311,7 +310,7 @@ export async function parseReportFiles(files, onAgency) {
     }
   }
   const reports = buildReports(raws).map((r, i) => ({ ...r, file: names[i] }));
-  return { reports, failed, txnsOf: new Map(reports.map((r, i) => [r, raws[i].txns])) };
+  return { reports, failed, agency, txnsOf: new Map(reports.map((r, i) => [r, raws[i].txns])) };
 }
 
 /** هوية التقرير من محتواه لا من اسم ملفه. */
