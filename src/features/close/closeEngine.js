@@ -1,14 +1,16 @@
-import { MONTHS_AR, daysInMonth, money, pad2, round2, toNumber } from "../../lib/format";
+import { MONTHS_AR, WEEKDAYS_AR, daysInMonth, money, pad2, round2, toNumber } from "../../lib/format";
 import {
   aggregateAgents,
   codeKey,
   coveredMonths,
   dropDuplicateReports,
+  refundedOf,
   reportWarnings,
 } from "../../lib/parsers";
 import { parseJson } from "../../lib/storage";
 import { compareStored, matchReports } from "../annual/agencyStore";
 import { buildEntries } from "../annual/annualEngine";
+import { monthReports } from "../annual/reportStore";
 
 const monthKey = (year, index) => `${year}-${pad2(index + 1)}`;
 const sameCode = (a, b) => codeKey(a) === codeKey(b);
@@ -53,6 +55,7 @@ function matchMonth({ month, agency, txnsOf, stored, unique }) {
  *
  * expected: موظفو آخر شهر مقفل، يُستخدمون لكشف الناقص إن لم يُرفع الملف السنوي.
  * agency, txnsOf: التقرير الشامل ومعاملات التقارير كما أعادها parseReportFiles.
+ * knownAs: اسم الموظف من السجل السنوي، لمن لم يُذكر اسمه في expected.
  * stored: أرقام الشامل المحفوظة (agencyStore). managerSign: ساين مدير المحطة، بلا تقرير عمدًا.
  */
 export function reviewMonth({
@@ -65,11 +68,13 @@ export function reviewMonth({
   txnsOf = new Map(),
   stored = {},
   managerSign = "",
+  knownAs = (code) => code,
 }) {
   const { unique } = dropDuplicateReports(reports);
   const { entries: raw, problems, notes } = buildEntries(reports);
   const roster = template ? template.employees : expected;
-  const nameOf = (code) => roster.find((e) => sameCode(e.code, code))?.name ?? code;
+  const nameOf = (code) =>
+    roster.find((e) => sameCode(e.code, code) && e.name !== e.code)?.name ?? knownAs(code);
   const entries = raw.map((e) => ({ ...e, name: nameOf(e.code) }));
 
   const blockers = [...failed, ...problems];
@@ -120,7 +125,8 @@ export function reviewMonth({
     const own = unique.filter((r) => r.agentId && sameCode(r.agentId, e.code));
     const known = !template || roster.some((x) => sameCode(x.code, e.code));
     const status = different.some((a) => sameCode(a.agentId, e.code)) ? "different" : !known ? "unknown" : reportWarnings(own).length ? "check" : "ok";
-    return { code: e.code, name: e.name, total: e.total, status };
+    const range = own.map((r) => r.range).filter(Boolean).join(" + ");
+    return { code: e.code, name: e.name, total: e.total, range, status };
   });
 
   unique.forEach((r) => {
@@ -257,14 +263,34 @@ function fromTemplate(template, index, year) {
   return total ? { label: `${MONTHS_AR[index]} ${year}`, total, agents } : null;
 }
 
+/** شهر لم يُقفل لكن تقاريره محفوظة. open: قد تنقصه تقارير، فيُذكر ذلك عند عرضه. */
+function fromReports(stored, year, index) {
+  const { entries, problems } = buildEntries(monthReports(stored, year * 100 + index + 1));
+  if (!entries.length || problems.length) return null;
+  return {
+    label: `${MONTHS_AR[index]} ${year}`,
+    total: round2(entries.reduce((s, e) => s + e.total, 0)),
+    agents: entries.map((e) => ({ ...e, name: e.code })),
+    open: true,
+  };
+}
+
+const beforeMonth = ({ year, index }) => (index === 0 ? { year: year - 1, index: 11 } : { year, index: index - 1 });
+
 export const change = (now, before) => (before > 0 ? (now - before) / before : null);
 
-/** يقارن الشهر بالسابق (من الأرشيف أو الملف السنوي) وبنفس الشهر من السنة الماضية. */
-export function compareMonth({ review, archive, template }) {
+/**
+ * يقارن الشهر بالسابق وبنفس الشهر من السنة الماضية.
+ * المصدر بالترتيب: الشهر المقفل، ثم الملف السنوي المرفوع، ثم التقارير المحفوظة (stored).
+ */
+export function compareMonth({ review, archive, template, stored = [] }) {
   const { year, index } = review.month;
-  const prevKey = index === 0 ? monthKey(year - 1, 11) : monthKey(year, index - 1);
-  const previous = archive[prevKey] ?? fromTemplate(template, index - 1, year);
-  const lastYear = archive[monthKey(year - 1, index)] ?? null;
+  const prev = beforeMonth(review.month);
+  const previous =
+    archive[monthKey(prev.year, prev.index)] ??
+    fromTemplate(template, index - 1, year) ??
+    fromReports(stored, prev.year, prev.index);
+  const lastYear = archive[monthKey(year - 1, index)] ?? fromReports(stored, year - 1, index);
 
   const people = new Map();
   const add = (list, field) =>
@@ -279,10 +305,59 @@ export function compareMonth({ review, archive, template }) {
   add(lastYear?.agents, "lastYear");
 
   return {
-    previous: previous && { label: previous.label, total: previous.total },
-    lastYear: lastYear && { label: lastYear.label, total: lastYear.total },
+    previous: previous && { label: previous.label, total: previous.total, open: previous.open },
+    lastYear: lastYear && { label: lastYear.label, total: lastYear.total, open: lastYear.open },
     rows: [...people.values()]
       .filter((r) => r.now || r.previous || r.lastYear)
       .sort((a, b) => b.now - a.now),
   };
+}
+
+/* ---------- تفاصيل الشهر: كل يوم وكل موظف ---------- */
+
+/**
+ * people: نصيب كل موظف من الشهر، ومعه مجموعه في الشهر السابق.
+ * days: كل أيام الشهر. by مبيعات كل موظف في اليوم { [codeKey]: 100 }، وprevious اليوم نفسه من
+ *   الشهر السابق من التقارير المحفوظة، أو null إن لم تكن محفوظة أو لم يوجد اليوم فيه.
+ * previousDays: مجموع أيام الشهر السابق المحفوظة، أو null. يخالف إجماليه إن نقصت تقاريره.
+ */
+export function monthDetail({ review, comparison, stored = [] }) {
+  const { agents, month, report } = review;
+  const sum = (list, pick) => round2(list.reduce((s, x) => s + pick(x), 0));
+
+  const people = comparison.rows.map((row) => {
+    const own = agents.filter((a) => sameCode(a.agentId, row.code));
+    return {
+      ...row,
+      id: codeKey(row.code),
+      cash: sum(own, (a) => a.net.cash),
+      check: sum(own, (a) => a.net.check),
+      refunded: sum(own, refundedOf),
+    };
+  });
+
+  const prev = beforeMonth(month);
+  const old = monthReports(stored, prev.year * 100 + prev.index + 1);
+  // تقارير متداخلة للموظف نفسه: جمع أيامها يكرّر المبيعات، فلا تُعرض.
+  const usable = old.length > 0 && !buildEntries(old).problems.length;
+  const before = usable ? aggregateAgents(old) : null;
+  const beforeOn = new Map(before?.rows.map((r) => [r.key % 100, r.total]));
+
+  const days = report.rows.map((row) => ({
+    ...row,
+    day: row.key % 100,
+    weekday: WEEKDAYS_AR[new Date(month.year, month.index, row.key % 100).getDay()],
+    by: Object.fromEntries(
+      people.map((p) => [
+        p.id,
+        sum(
+          agents.filter((a) => sameCode(a.agentId, p.code)).flatMap((a) => a.days.filter((d) => d.key === row.key)),
+          (d) => d.total,
+        ),
+      ]),
+    ),
+    previous: beforeOn.get(row.key % 100) ?? null,
+  }));
+
+  return { people, days, previousDays: before && before.totals.total };
 }

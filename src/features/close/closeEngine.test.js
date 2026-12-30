@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   compareMonth,
   mergeArchives,
+  monthDetail,
   parseArchive,
   readBackup,
   recordStatus,
@@ -127,6 +128,46 @@ describe("compareMonth", () => {
     const review = reviewMonth({ reports: [report("MRA01", "a.pdf", [["05/01/2027", "10"]])] });
     const december = { label: "ديسمبر 2026", total: 40, agents: [{ code: "MRA01", name: "Ali", total: 40 }] };
     expect(compareMonth({ review, archive: { "2026-12": december } }).previous.total).toBe(40);
+  });
+});
+
+describe("month details", () => {
+  const july = () => report("MRA01", "july.pdf", [["01/07/2026", "30"], ["31/07/2026", "10"]]);
+  const june = () => report("MRA01", "june.pdf", [["30/06/2026", "7"]]);
+  const build = (reports, stored, archive = {}) => {
+    const review = reviewMonth({ reports });
+    const comparison = compareMonth({ review, archive, stored });
+    return { comparison, ...monthDetail({ review, comparison, stored }) };
+  };
+
+  it("lists every day with each employee's sales beside the same day of the previous month", () => {
+    const { people, days, previousDays, comparison } = build([ali(), sara()], [july()]);
+    expect(days).toHaveLength(31);
+    expect(days[0]).toMatchObject({ day: 1, weekday: "السبت", total: 100, previous: 30, by: { mra01: 100, mra02: 0 } });
+    expect(days[1]).toMatchObject({ total: 50, previous: 0, by: { mra01: 0, mra02: 50 } });
+    expect(people.map((p) => [p.id, p.now, p.cash, p.previous])).toEqual([["mra01", 100, 100, 40], ["mra02", 50, 50, 0]]);
+    expect(previousDays).toBe(40);
+    // لم يُقفل يوليو، فيُؤخذ من التقارير المحفوظة ويُعلَّم بذلك.
+    expect(comparison.previous).toEqual({ label: "يوليو 2026", total: 40, open: true });
+  });
+
+  it("prefers the closed month and leaves a day the previous month does not have empty", () => {
+    const closed = { "2026-07": { label: "يوليو 2026", total: 90, agents: [{ code: "MRA01", name: "Ali", total: 90 }] } };
+    const aug = build([ali()], [july()], closed);
+    expect(aug.comparison.previous).toMatchObject({ total: 90 });
+    expect(aug.previousDays).toBe(40);
+
+    const jul = build([july()], [june()]);
+    expect(jul.days[29].previous).toBe(7);
+    expect(jul.days[30].previous).toBeNull();
+  });
+
+  it("does not compare with nothing, nor with clashing stored reports", () => {
+    expect(build([ali()], [])).toMatchObject({ previousDays: null, comparison: { previous: null } });
+    const clash = report("MRA01", "other.pdf", [["31/07/2026", "12"], ["15/07/2026", "3"]]);
+    const stored = [{ ...july(), range: "1jul to 31jul" }, { ...clash, range: "15jul to 31jul" }];
+    expect(build([ali()], [stored[1], stored[0]]).previousDays).toBe(40);
+    expect(build([ali()], stored)).toMatchObject({ previousDays: null, comparison: { previous: null } });
   });
 });
 

@@ -31,7 +31,7 @@ export default function YearMatch({ year, months, nameOf, onRemove }) {
           title={`${nameOf(agent.agentId) ?? agent.agentId}، ${label}: الفرق ${money(agent.diff)}`}
         >
           في الشامل {money(agent.agency)} وفي الجدول {money(agent.report)}. لمعرفة الحجوزات سبب الفرق ارفع
-          الشامل مع تقرير الموظف في «المبيعات اليومية».
+          الشامل مع تقرير الموظف في «إقفال الشهر».
         </Alert>
       ))}
       {each("missing").map(({ ym, label, agent }) => (

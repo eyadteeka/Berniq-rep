@@ -3,7 +3,6 @@ import TopRail from "./components/layout/TopRail";
 import HomePage from "./features/HomePage";
 import ClosePage from "./features/close/ClosePage";
 import SchedulePage from "./features/schedule/SchedulePage";
-import SalesPage from "./features/sales/SalesPage";
 import WeeklyPage from "./features/weekly/WeeklyPage";
 import AnnualPage from "./features/annual/AnnualPage";
 import { vendorsReady } from "./lib/vendors";
@@ -13,13 +12,16 @@ const VIEWS = {
   home: HomePage,
   close: ClosePage,
   schedule: SchedulePage,
-  sales: SalesPage,
   weekly: WeeklyPage,
   annual: AnnualPage,
 };
 
+// «المبيعات اليومية» دُمجت في «إقفال الشهر»، فتبقى روابطها المحفوظة تعمل.
+const MOVED = { sales: "close" };
+
 const viewFromHash = () => {
-  const id = window.location.hash.slice(1);
+  const hash = window.location.hash.slice(1);
+  const id = MOVED[hash] ?? hash;
   return Object.hasOwn(VIEWS, id) ? id : "home";
 };
 

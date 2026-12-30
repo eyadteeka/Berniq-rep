@@ -5,7 +5,7 @@ import DataTable from "../../components/ui/DataTable";
 import { money } from "../../lib/format";
 import { MATCH_LABELS } from "../annual/agencyStore";
 import { useManagerSign } from "../annual/useLedger";
-import "./SalesPage.css";
+import "./sales.css";
 
 const SHOWN = 12;
 

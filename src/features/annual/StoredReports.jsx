@@ -15,7 +15,7 @@ export default function StoredReports({ reports, year, nameOf, onRemove }) {
     <Card>
       <CardHead
         title={`التقارير المحفوظة لسنة ${year}`}
-        hint="كل تقرير ترفعه يبقى هنا. لعرض تقرير أي شهر وتنزيله من جديد، اختره في «المبيعات اليومية»."
+        hint="كل تقرير ترفعه يبقى هنا. لعرض تقرير أي شهر وتنزيله من جديد، اختره في «إقفال الشهر»."
       />
       <DataTable
         columns={[

@@ -1,4 +1,4 @@
-import { IconClose, IconRoster, IconSales, IconWeek, IconLedger } from "../components/ui/Icons";
+import { IconClose, IconRoster, IconWeek, IconLedger } from "../components/ui/Icons";
 
 /** مصدر واحد للحقيقة: التنقّل، البطاقات، وعناوين الصفحات تقرأ من هنا. short لشريط الهاتف. */
 export const TOOLS = [
@@ -7,9 +7,9 @@ export const TOOLS = [
     code: "CLSE",
     name: "إقفال الشهر",
     short: "الإقفال",
-    tagline: "كل تقارير الشهر برفعة واحدة",
+    tagline: "مبيعات الشهر والمقارنة والإقفال",
     description:
-      "يكشف التقارير الناقصة والمجاميع غير المطابقة، ويجهّز تقرير المبيعات والملف السنوي معًا، ويقارن بالشهر السابق.",
+      "ارفع تقارير الشهر مرة واحدة: يفحصها ويطابقها بالشامل، ويعرض مبيعات كل يوم وكل موظف مقارنة بالشهر السابق، ويجهّز ورقة التسليم.",
     icon: IconClose,
     input: "PDF + Excel",
   },
@@ -23,17 +23,6 @@ export const TOOLS = [
       "حدّد وضع اليوم الأول لكل موظف، ويكمل النظام الدورة الثلاثية حتى نهاية الشهر.",
     icon: IconRoster,
     input: "بدون ملفات",
-  },
-  {
-    id: "sales",
-    code: "DSLS",
-    name: "المبيعات اليومية",
-    short: "المبيعات",
-    tagline: "تجميع مبيعات المكتب يومًا بيوم",
-    description:
-      "ارفع تقارير Videcom لكل موظف، فيُجمَع كل يوم عبر الموظفين ويخرج بقالب مشرف المركز.",
-    icon: IconSales,
-    input: "PDF لكل موظف",
   },
   {
     id: "weekly",

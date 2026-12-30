@@ -49,6 +49,16 @@
   --pay-wps: #4d1440;
   --pay-other: #d664ae;
 
+  --chart-now: #b32c82;
+  --chart-before: #8b9096;
+  /* ألوان الموظفين في الكعكة: مرتّبة بحيث يتميّز كل لون عن جاره لمن لديه عمى ألوان. */
+  --slice-1: #b32c82;
+  --slice-2: #eda100;
+  --slice-3: #2a78d6;
+  --slice-4: #eb6834;
+  --slice-5: #4a3aa7;
+  --slice-6: #1baf7a;
+
   --font-display: "Zain", "Tajawal", "Noto Sans Arabic", system-ui, sans-serif;
   --font-body: "Tajawal", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
   --font-data: "JetBrains Mono", ui-monospace, monospace;

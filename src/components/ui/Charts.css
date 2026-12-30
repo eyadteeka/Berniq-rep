@@ -4,7 +4,11 @@
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface);
+  min-width: 0;
 }
+
+.b-chart .is-now { background: var(--chart-now); }
+.b-chart .is-before { background: var(--chart-before); }
 
 .b-chart__title {
   font-family: var(--font-display);
@@ -13,39 +17,86 @@
   margin-bottom: var(--sp-4);
 }
 
-.b-chart__bars {
-  display: flex; align-items: flex-end; gap: 3px;
-  height: 170px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-  overflow-x: auto;
+/* ---------- أعمدة الأيام ---------- */
+.b-chart__plot { --plot: 200px; display: flex; gap: var(--sp-2); padding-top: 8px; }
+
+.b-chart__axis {
+  position: relative;
+  flex: none; width: 46px; height: var(--plot);
+  font-size: 10px; color: var(--text-muted);
 }
+.b-chart__axis span { position: absolute; inset-inline-end: 0; transform: translateY(-50%); }
+
+/* المساحة الزائدة فوق الأعمدة حتى لا يقصّ التمرير أعلى خط في الشبكة. */
+.b-chart__scroll { flex: 1; min-width: 0; overflow-x: auto; margin-top: -4px; padding-top: 4px; }
+
+.b-chart__columns {
+  position: relative;
+  display: flex;
+  min-width: 620px;
+  height: calc(var(--plot) + 22px);
+}
+
+.b-chart__grid {
+  position: absolute; inset-inline: 0;
+  top: calc(var(--plot) * var(--at));
+  height: 1px; background: var(--line);
+}
+.b-chart__grid.is-zero { background: var(--line-strong); }
 
 .b-chart__col {
-  flex: 1 0 14px;
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-  height: 100%;
   position: relative;
+  flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column;
+  padding: 0; border: none; border-radius: var(--r-sm);
+  background: transparent;
+  cursor: pointer;
 }
+.b-chart__col:hover { background: rgba(77, 20, 64, .05); }
+.b-chart__col.is-picked { background: rgba(77, 20, 64, .09); }
+.b-chart__col:focus-visible { outline: 2px solid var(--magenta-600); outline-offset: -2px; }
 
-.b-chart__stack {
-  width: 100%;
-  max-width: 26px;
-  display: flex; flex-direction: column-reverse;
-  border-radius: 3px 3px 0 0;
-  overflow: hidden;
-  transition: filter var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
-  animation: b-grow var(--dur-slow) var(--ease) backwards;
+.b-chart__pair { display: flex; justify-content: center; gap: 2px; height: var(--plot); width: 100%; padding-inline: 2px; }
+.b-chart__bar { position: relative; flex: 0 1 10px; }
+.b-chart__fill { position: absolute; inset-inline: 0; min-height: 2px; border-radius: 3px 3px 0 0; }
+.b-chart__fill.is-negative { border-radius: 0 0 3px 3px; }
+
+.b-chart__tick { margin-top: 5px; font-size: 10px; color: var(--text-muted); }
+.b-chart__col.is-picked .b-chart__tick { color: var(--ink-900); font-weight: 700; }
+
+/* ---------- أشرطة الموظفين ---------- */
+.b-chart__rows { display: grid; gap: var(--sp-4); }
+.b-chart__row { display: grid; grid-template-columns: minmax(72px, 150px) minmax(0, 1fr); align-items: center; gap: var(--sp-3); }
+.b-chart__name { font-weight: 700; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.b-chart__lines { display: grid; gap: 2px; }
+/* العمود الثاني محجوز للقيمة، فلا تخرج عن البطاقة عند أطول شريط. */
+.b-chart__line { display: grid; grid-template-columns: minmax(0, 1fr) 92px; align-items: center; gap: var(--sp-2); }
+.b-chart__line i { height: 14px; border-start-end-radius: 4px; border-end-end-radius: 4px; }
+.b-chart__line b { font-size: var(--fs-xs); font-weight: 500; }
+
+/* ---------- الكعكة ---------- */
+.b-chart__share { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-6); }
+.b-chart__donut { flex: 0 1 240px; min-width: 180px; }
+.b-chart__arc {
+  fill: none; stroke-width: 18; stroke-linecap: butt;
+  transform: rotate(-90deg); transform-origin: 70px 70px;
+  transition: opacity var(--dur-fast) var(--ease);
 }
-.b-chart__col:hover .b-chart__stack { filter: brightness(1.12); transform: scaleY(1.02); transform-origin: bottom; }
-@keyframes b-grow { from { transform: scaleY(0); transform-origin: bottom; } }
-
-.b-chart__seg { display: block; min-height: 2px; }
-
-.b-chart__tick {
-  position: absolute; bottom: -18px;
-  font-size: 10px; color: var(--silver-500);
+.b-chart__arc.is-dim { opacity: .35; }
+.b-chart__center { text-anchor: middle; font-size: 9px; fill: var(--text-muted); font-family: var(--font-body); }
+.b-chart__centerValue {
+  text-anchor: middle; font-size: 12px; font-weight: 700;
+  fill: var(--ink-900); font-family: var(--font-data);
 }
+.b-chart__slices { flex: 1 1 280px; max-width: 460px; list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); }
+.b-chart__slices li {
+  display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 56px;
+  align-items: center; gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.b-chart__slices li:last-child { border-bottom: none; }
+.b-chart__slices i { width: 12px; height: 12px; border-radius: 3px; }
 
 .b-chart__legend {
   list-style: none; margin: var(--sp-4) 0 0; padding: 0;
@@ -53,26 +104,4 @@
   font-size: var(--fs-xs); color: var(--text-muted);
 }
 .b-chart__legend li { display: flex; align-items: center; gap: 6px; }
-.b-chart__legend i { width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); }
-.b-chart__legend b { color: var(--ink-800); }
-
-.b-chart--donut { display: flex; flex-direction: column; }
-.b-chart__donutWrap { display: grid; place-items: center; flex: 1; }
-.b-chart__donut { width: 100%; max-width: 210px; }
-
-.b-chart__track { fill: none; stroke: var(--surface-sunk); stroke-width: 18; }
-.b-chart__arc {
-  fill: none; stroke-width: 18; stroke-linecap: butt;
-  transform: rotate(-90deg); transform-origin: 70px 70px;
-  transition: stroke-width var(--dur-fast) var(--ease);
-}
-.b-chart__arc:hover { stroke-width: 21; }
-
-.b-chart__center {
-  text-anchor: middle; font-size: 9px; fill: var(--text-muted);
-  font-family: var(--font-body);
-}
-.b-chart__centerValue {
-  text-anchor: middle; font-size: 13px; font-weight: 700;
-  fill: var(--ink-900); font-family: var(--font-data);
-}
+.b-chart__legend i { width: 10px; height: 10px; border-radius: 3px; }

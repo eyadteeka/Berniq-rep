@@ -6,7 +6,7 @@ import Alert from "../../components/ui/Alert";
 import FileDrop from "../../components/ui/FileDrop";
 import DataTable from "../../components/ui/DataTable";
 import EmptyState from "../../components/ui/EmptyState";
-import StatStrip from "../../components/ui/StatStrip";
+import { Field, Select } from "../../components/ui/Field";
 import { IconCheck, IconClose, IconDownload } from "../../components/ui/Icons";
 import { parseReportFiles } from "../../lib/parsers";
 import { MONTHS_AR, money } from "../../lib/format";
@@ -18,12 +18,15 @@ import {
   readAnnualTemplate,
 } from "../annual/annualEngine";
 import LedgerSync from "../annual/LedgerSync";
-import { useAgencyStore, useLedgerSync, useManagerSign } from "../annual/useLedger";
+import { knownName } from "../annual/ledger";
+import { monthReports, storedMonths } from "../annual/reportStore";
+import { useAgencyStore, useLedgerSync, useManagerSign, useReportStore } from "../annual/useLedger";
 import ReconcileCard from "../sales/ReconcileCard";
 import SalesSheetCard from "../sales/SalesSheetCard";
 import { useSheetInfo } from "../shared/useSheetInfo";
 import ArchiveCard from "./ArchiveCard";
-import { archiveList, change, compareMonth, parseArchive, reviewMonth, toRecord } from "./closeEngine";
+import MonthDetails from "./MonthDetails";
+import { archiveList, compareMonth, monthDetail, parseArchive, reviewMonth, toRecord } from "./closeEngine";
 import "./ClosePage.css";
 
 const tool = getTool("close");
@@ -47,24 +50,6 @@ function Notes({ items }) {
   );
 }
 
-function Change({ now, before }) {
-  const value = change(now, before);
-  if (value === null) return "—";
-  const tone = value > 0 ? "up" : value < 0 ? "down" : "flat";
-  return (
-    <span className={`num b-close__change is-${tone}`}>
-      {value > 0 ? "+" : ""}
-      {(value * 100).toFixed(1)}%
-    </span>
-  );
-}
-
-const Since = (props) => (
-  <>
-    التغيّر منه إلى الشهر الحالي: <Change {...props} />
-  </>
-);
-
 export default function ClosePage() {
   const [reportFiles, setReportFiles] = useState([]);
   const [templateFiles, setTemplateFiles] = useState([]);
@@ -81,6 +66,10 @@ export default function ClosePage() {
   const sync = useLedgerSync();
   const agencyStore = useAgencyStore();
   const { sign } = useManagerSign();
+  const { reports: saved } = useReportStore();
+  const savedMonths = storedMonths(saved);
+  const [picked, setPicked] = useState(null);
+  const savedMonth = savedMonths.find((m) => m.ym === picked) ?? savedMonths[0];
 
   const reset = () => {
     sync.clear();
@@ -90,7 +79,8 @@ export default function ClosePage() {
     setTemplateError(null);
   };
 
-  const run = async () => {
+  /** read تعيد تقارير الشهر بشكل parseReportFiles، من الملفات أو من المحفوظ. */
+  const run = async (read) => {
     setBusy(true);
     reset();
 
@@ -105,7 +95,7 @@ export default function ClosePage() {
       }
     }
 
-    const { reports, failed, agency, txnsOf } = await parseReportFiles(reportFiles);
+    const { reports, failed, agency, txnsOf } = await read();
     if (agency && !reports.length) failed.push("التقرير الشامل وصل وحده. ارفع معه تقارير الموظفين.");
     const unsaved = agency && reports.length ? agencyStore.add(agency) : null;
     setChecked({
@@ -119,22 +109,40 @@ export default function ClosePage() {
       expected: archiveList(archive)[0]?.agents ?? [],
     });
     if (unsaved && !agency.warnings.length) setMessage({ tone: "error", text: unsaved });
-    sync.addReports(reports);
     setBusy(false);
+    return reports;
+  };
+
+  const checkFiles = async () => {
+    const reports = await run(() => parseReportFiles(reportFiles));
+    if (reports) sync.addReports(reports);
+  };
+
+  const openSaved = () => {
+    setReportFiles([]);
+    run(() => ({ reports: monthReports(saved, savedMonth.ym), failed: [], agency: null, txnsOf: new Map() }));
   };
 
   // ساين المدير قد يُحدَّد بعد الفحص، فتُعاد المراجعة به دون قراءة الملفات من جديد.
   const review = useMemo(
-    () => checked && reviewMonth({ ...checked, managerSign: sign }),
-    [checked, sign],
+    () =>
+      checked &&
+      reviewMonth({ ...checked, managerSign: sign, knownAs: (code) => knownName(sync.ledger, code) }),
+    [checked, sign, sync.ledger],
   );
   const template = checked?.template;
   const month = review?.month;
   const blocked = Boolean(review?.blockers.length);
   const needsConsent = Boolean(review?.warnings.length);
   const ready = review && !blocked && (!needsConsent || accepted);
-  const saved = month && archive[month.key];
-  const comparison = ready ? compareMonth({ review, archive, template }) : null;
+  const closed = month && archive[month.key];
+
+  // التفاصيل تُعرض قبل الاعتماد أيضًا، إلا إن تداخلت تقارير موظف فتكرّرت مبيعات أيامه.
+  const details = useMemo(() => {
+    if (!review?.month || review.checklist.some((c) => c.status === "blocked")) return null;
+    const comparison = compareMonth({ review, archive, template: checked.template, stored: saved });
+    return { comparison, detail: monthDetail({ review, comparison, stored: saved }) };
+  }, [review, archive, checked, saved]);
 
   const downloadAnnual = () => {
     try {
@@ -176,7 +184,7 @@ export default function ClosePage() {
       <PageHeader
         code={tool.code}
         title={tool.name}
-        description="ارفع ملفات الشهر مرة واحدة: يفحصها التطبيق، ثم يجهّز تقرير المبيعات والملف السنوي ويحفظ أرقام الشهر للمقارنة."
+        description="ارفع ملفات الشهر مرة واحدة: يفحصها التطبيق، ويعرض مبيعات كل يوم وكل موظف مقارنةً بالشهر السابق، ثم يجهّز ورقة التسليم والملف السنوي ويحفظ أرقام الشهر."
       />
 
       <Card>
@@ -211,15 +219,33 @@ export default function ClosePage() {
         )}
 
         <CardActions>
-          <Button icon={IconCheck} loading={busy} disabled={!reportFiles.length} onClick={run}>
+          <Button icon={IconCheck} loading={busy} disabled={!reportFiles.length} onClick={checkFiles}>
             {busy ? "جارٍ الفحص" : "فحص الملفات"}
           </Button>
         </CardActions>
+
+        {savedMonths.length > 0 && (
+          <div className="b-close__saved">
+            <Field label="أو افتح شهرًا سبق رفعه">
+              {(id) => (
+                <Select
+                  id={id}
+                  value={savedMonth.ym}
+                  onChange={(e) => setPicked(Number(e.target.value))}
+                  options={savedMonths.map((m) => ({ value: m.ym, label: m.label }))}
+                />
+              )}
+            </Field>
+            <Button variant="secondary" disabled={busy} onClick={openSaved}>
+              عرض الشهر المحفوظ
+            </Button>
+          </div>
+        )}
       </Card>
 
       {!review && (
         <EmptyState icon={IconClose} title="لم تُفحص ملفات بعد">
-          بعد الفحص تظهر هنا قائمة الموظفين: من وصل تقريره، ومن ينقصه، وأي مجموع لا يطابق.
+          بعد الفحص تظهر هنا قائمة الموظفين: من وصل تقريره، ومن ينقصه، وأي مجموع لا يطابق، ثم مبيعات كل يوم وكل موظف.
         </EmptyState>
       )}
 
@@ -250,12 +276,14 @@ export default function ClosePage() {
               columns={[
                 { id: "name", header: "الموظف" },
                 { id: "code", header: "Sine Code", kind: "raw" },
+                { id: "range", header: "مدى التقرير" },
                 { id: "status", header: "الحالة", kind: "raw" },
                 { id: "total", header: "المبيعات", kind: "raw" },
               ]}
               rows={review.checklist.map((c) => ({
                 name: c.name,
                 code: <span className="num">{c.code}</span>,
+                range: c.range ? <bdi>{c.range}</bdi> : "—",
                 status: (
                   <span className={`b-close__pill is-${STATUS[c.status].tone}`}>
                     {STATUS[c.status].label}
@@ -267,6 +295,7 @@ export default function ClosePage() {
               footer={{
                 name: "المجموع",
                 code: "",
+                range: "",
                 status: "",
                 total: <span className="num">{money(review.total)}</span>,
               }}
@@ -290,66 +319,22 @@ export default function ClosePage() {
 
       <LedgerSync sync={sync} />
 
+      {details && <MonthDetails review={review} {...details} approved={ready} step="3" />}
+
       {ready && (
         <>
-          <SalesSheetCard report={review.report} agents={review.agents} step="3" />
+          <SalesSheetCard report={review.report} agents={review.agents} step="4" />
 
           <Card>
             <CardHead
-              step="4"
-              title="المقارنة والإقفال"
+              step="5"
+              title="إقفال الشهر"
               hint="الإقفال يحفظ أرقام الشهر في هذا المتصفح، ولا يرفع شيئًا."
             />
 
-            <StatStrip
-              items={[
-                { id: "now", label: month.label, value: review.total },
-                comparison.previous && {
-                  id: "prev",
-                  label: comparison.previous.label,
-                  value: comparison.previous.total,
-                  hint: <Since now={review.total} before={comparison.previous.total} />,
-                },
-                comparison.lastYear && {
-                  id: "year",
-                  label: comparison.lastYear.label,
-                  value: comparison.lastYear.total,
-                  hint: <Since now={review.total} before={comparison.lastYear.total} />,
-                },
-              ].filter(Boolean)}
-            />
-
-            {comparison.previous || comparison.lastYear ? (
-              <DataTable
-                columns={[
-                  { id: "name", header: "الموظف" },
-                  { id: "now", header: month.label, kind: "money", strong: true },
-                  ...["previous", "lastYear"].flatMap((id) =>
-                    comparison[id]
-                      ? [
-                          { id, header: comparison[id].label, kind: "money" },
-                          { id: `${id}Change`, header: "التغيّر", kind: "raw" },
-                        ]
-                      : [],
-                  ),
-                ]}
-                rows={comparison.rows.map((r) => ({
-                  ...r,
-                  previousChange: <Change now={r.now} before={r.previous} />,
-                  lastYearChange: <Change now={r.now} before={r.lastYear} />,
-                }))}
-                rowKey={(r) => r.code}
-              />
-            ) : (
-              <p className="b-close__note">
-                لا يوجد شهر سابق للمقارنة بعد. تظهر المقارنة تلقائيًا بعد إقفال الشهر القادم، أو
-                بإضافة الملف السنوي أعلاه.
-              </p>
-            )}
-
-            {saved && !message && (
+            {closed && !message && (
               <Alert tone="info" title={`${month.label} مقفل من قبل`}>
-                إجماليه المحفوظ {money(saved.total)}. الإقفال من جديد يستبدله بـ {money(review.total)}.
+                إجماليه المحفوظ {money(closed.total)}. الإقفال من جديد يستبدله بـ {money(review.total)}.
               </Alert>
             )}
 
@@ -361,7 +346,7 @@ export default function ClosePage() {
 
             <CardActions>
               <Button icon={IconClose} onClick={close}>
-                {saved ? `تحديث إقفال ${month.label}` : `إقفال ${month.label}`}
+                {closed ? `تحديث إقفال ${month.label}` : `إقفال ${month.label}`}
               </Button>
               {template && (
                 <Button variant="secondary" icon={IconDownload} onClick={downloadAnnual}>

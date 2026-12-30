@@ -14,7 +14,7 @@ import { codeKey, dropDuplicateReports, parseReportFiles, reportWarnings, report
 import LedgerSync from "../annual/LedgerSync";
 import { useAgencyStore, useLedgerSync, useManagerSign } from "../annual/useLedger";
 import ReconcileCard from "../sales/ReconcileCard";
-import "../sales/SalesPage.css";
+import "../sales/sales.css";
 import SheetDownloads from "../shared/SheetDownloads";
 import SheetInfoFields from "../shared/SheetInfoFields";
 import { useSheetInfo } from "../shared/useSheetInfo";

@@ -1,0 +1,12 @@
+.b-sales__list { margin: 0; padding-inline-start: 18px; }
+
+.b-sales__info { margin-bottom: var(--sp-4); }
+
+.b-sales__note {
+  margin-top: var(--sp-3);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.b-sales__match { margin-top: var(--sp-4); }
+.b-sales__sign { margin-top: var(--sp-2); }

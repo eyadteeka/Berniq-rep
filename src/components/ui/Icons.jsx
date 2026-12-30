@@ -28,14 +28,6 @@ export const IconRoster = (p) => (
   </Icon>
 );
 
-export const IconSales = (p) => (
-  <Icon {...p}>
-    <rect x="2.5" y="6" width="19" height="12" rx="3" />
-    <path d="M2.5 10h19" />
-    <path d="M6.5 14.5h4" />
-  </Icon>
-);
-
 export const IconLedger = (p) => (
   <Icon {...p}>
     <path d="M4 4.5h13a3 3 0 0 1 3 3V20H7a3 3 0 0 1-3-3V4.5Z" />

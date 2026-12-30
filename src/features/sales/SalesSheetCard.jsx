@@ -6,7 +6,7 @@ import { useSheetInfo } from "../shared/useSheetInfo";
 import SheetInfoFields from "../shared/SheetInfoFields";
 import SheetDownloads from "../shared/SheetDownloads";
 import { SALES_COLUMNS, exportSalesExcel, salesSheet } from "./salesSheet";
-import "./SalesPage.css";
+import "./sales.css";
 
 /** ورقة المبيعات الرسمية مع بياناتها وأزرار تنزيلها. */
 export default function SalesSheetCard({ report, agents, step }) {

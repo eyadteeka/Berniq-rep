@@ -131,7 +131,8 @@ export function partsFromArchive(archive, ledger) {
 export const getCell = (ledger, { year, code, month }) =>
   ledger.years[year]?.cells[codeKey(code)]?.[month] ?? null;
 
-function knownName(ledger, code) {
+/** الاسم المكتوب في السجل السنوي، أو الكود نفسه إن لم يُكتب له اسم. */
+export function knownName(ledger, code) {
   const all = Object.values(ledger.years).flatMap((y) => y.people);
   return all.find((p) => codeKey(p.code) === codeKey(code) && p.name !== p.code)?.name ?? code;
 }
