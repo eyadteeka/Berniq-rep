@@ -2,11 +2,13 @@ import Logo from "../ui/Logo";
 import Button from "../ui/Button";
 import TailFacets from "../ui/TailFacets";
 import { IconBack, IconOffline } from "../ui/Icons";
+import { useBranch } from "../../data/branches";
 import { TOOLS } from "../../data/tools";
 import "./TopRail.css";
 
 export default function TopRail({ view, onNavigate, offline }) {
   const atHome = view === "home";
+  const { branch } = useBranch();
 
   return (
     <header className="b-rail">
@@ -39,9 +41,10 @@ export default function TopRail({ view, onNavigate, offline }) {
               غير متصل
             </span>
           )}
+          {!atHome && branch && <span className="b-rail__branch">{branch.name}</span>}
           {!atHome && (
             <Button variant="onDark" size="sm" icon={IconBack} onClick={() => onNavigate("home")}>
-              الرئيسية
+              <span className="b-rail__homeLabel">الرئيسية</span>
             </Button>
           )}
         </div>
