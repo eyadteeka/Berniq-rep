@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import TopRail from "./components/layout/TopRail";
 import HomePage from "./features/HomePage";
+import { useBranch } from "./data/branches";
 import ClosePage from "./features/close/ClosePage";
 import SchedulePage from "./features/schedule/SchedulePage";
 import WeeklyPage from "./features/weekly/WeeklyPage";
 import AnnualPage from "./features/annual/AnnualPage";
+import { StoreScope } from "./lib/storage";
 import { vendorsReady } from "./lib/vendors";
 import "./App.css";
 
 const VIEWS = {
-  home: HomePage,
   close: ClosePage,
   schedule: SchedulePage,
   weekly: WeeklyPage,
@@ -30,17 +31,24 @@ const navigate = (id) => {
 };
 
 export default function App() {
-  const [view, setView] = useState(viewFromHash);
-  // الصفحات التي فُتحت تبقى مركّبة (مخفية) حتى لا تضيع الملفات عند التنقّل.
-  const [opened, setOpened] = useState(() => new Set([viewFromHash()]));
+  const [requested, setView] = useState(viewFromHash);
+  const branches = useBranch();
+  // لا تُفتح أداة قبل معرفة المكتب، حتى لا تُحفظ بياناته عند الآخر.
+  const branch = branches.ready ? branches.branch : null;
+  const view = branch ? requested : "home";
+  // صفحات كل مكتب التي فُتحت تبقى مركّبة (مخفية) حتى لا تضيع الملفات عند التنقّل أو تبديل المكتب.
+  const [opened, setOpened] = useState([]);
+  const scope = branch && branches.scopeOf(branch.id);
+  const current = `${branch?.id}/${scope}${view}`;
+  if (view !== "home" && !opened.some((p) => p.key === current)) {
+    setOpened([...opened, { key: current, id: view, scope }]);
+  }
   const [offline, setOffline] = useState(false);
 
   // العنوان هو مصدر الصفحة الحالية، فيعمل زر الرجوع وتحديث الصفحة.
   useEffect(() => {
     const onHash = () => {
-      const next = viewFromHash();
-      setView(next);
-      setOpened((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
+      setView(viewFromHash());
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", onHash);
@@ -55,16 +63,23 @@ export default function App() {
 
   return (
     <div className="b-app">
-      <TopRail view={view} onNavigate={navigate} offline={offline} />
+      <TopRail view={view} branch={branch} onNavigate={navigate} offline={offline} />
 
-      {Object.entries(VIEWS).map(
-        ([id, Page]) =>
-          opened.has(id) && (
-            <main className="b-main" key={id} hidden={id !== view}>
-              <Page onOpen={navigate} />
-            </main>
-          ),
+      {view === "home" && (
+        <main className="b-main">
+          <HomePage branches={branches} onOpen={navigate} />
+        </main>
       )}
+      {opened.map(({ key, id, scope: pageScope }) => {
+        const Page = VIEWS[id];
+        return (
+          <main className="b-main" key={key} hidden={key !== current}>
+            <StoreScope value={pageScope}>
+              <Page />
+            </StoreScope>
+          </main>
+        );
+      })}
 
       <footer className="b-foot no-print">
         كل المعالجة تتم داخل المتصفح — لا يُرفع أي ملف إلى أي خادم.

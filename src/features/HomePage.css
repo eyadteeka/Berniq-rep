@@ -73,6 +73,18 @@
 }
 .b-homeNote strong { color: var(--plum-700); }
 
+.b-oldData {
+  display: grid; gap: var(--sp-3); justify-items: center;
+  max-width: 720px; margin: 0 auto var(--sp-5);
+  padding: var(--sp-5);
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--magenta-300);
+  border-radius: var(--r-lg);
+}
+.b-oldData__title { font-size: var(--fs-lg); color: var(--ink-900); }
+.b-oldData__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); }
+
 .b-passes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));

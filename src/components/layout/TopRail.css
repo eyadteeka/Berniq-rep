@@ -38,7 +38,8 @@
   border-radius: var(--r-md);
   transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
-.b-rail__tab:hover { color: #fff; background: rgba(255,255,255,.08); }
+.b-rail__tab:disabled { opacity: .45; cursor: not-allowed; }
+.b-rail__tab:hover:not(:disabled) { color: #fff; background: rgba(255,255,255,.08); }
 .b-rail__tab.is-active { color: #fff; }
 
 /* المؤشّر النشط: خط ماجنتا بحافة مائلة — صدى لزاوية الذيل */

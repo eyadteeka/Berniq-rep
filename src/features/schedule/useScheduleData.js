@@ -1,4 +1,5 @@
-import { parseJson, useStored } from "../../lib/storage";
+import { useContext } from "react";
+import { parseJson, StoreScope, useStored } from "../../lib/storage";
 import { SHIFTS } from "./scheduleEngine";
 
 export function parseNameList(raw) {
@@ -48,7 +49,9 @@ export function removeOffice(list, id) {
 export const officeValue = ({ id }) => (isDefault(id) ? id : `office_${id}`);
 
 export function useOffices() {
-  const [items, save] = useStored("schedule_offices", parseOffices);
+  // المكاتب الأساسية كلها أسماء للمطار، فالمكتب الرئيسي يبدأ بلا اسم ويكتبه المستخدم.
+  const parse = useContext(StoreScope) === "main:" ? parseNameList : parseOffices;
+  const [items, save] = useStored("schedule_offices", parse);
   return {
     offices: items.filter((o) => !o.removed),
     add: (name) => save([...items, { id: Date.now(), name }]),

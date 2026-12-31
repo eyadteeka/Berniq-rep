@@ -2,13 +2,11 @@ import Logo from "../ui/Logo";
 import Button from "../ui/Button";
 import TailFacets from "../ui/TailFacets";
 import { IconBack, IconOffline } from "../ui/Icons";
-import { useBranch } from "../../data/branches";
 import { TOOLS } from "../../data/tools";
 import "./TopRail.css";
 
-export default function TopRail({ view, onNavigate, offline }) {
+export default function TopRail({ view, branch, onNavigate, offline }) {
   const atHome = view === "home";
-  const { branch } = useBranch();
 
   return (
     <header className="b-rail">
@@ -25,6 +23,8 @@ export default function TopRail({ view, onNavigate, offline }) {
               key={tool.id}
               className={`b-rail__tab ${view === tool.id ? "is-active" : ""}`}
               onClick={() => onNavigate(tool.id)}
+              disabled={!branch}
+              title={branch ? undefined : "اختر المكتب أولًا"}
               aria-current={view === tool.id ? "page" : undefined}
             >
               <span className="b-rail__code">{tool.code}</span>

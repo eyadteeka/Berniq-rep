@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { parseJson, updateStored, useStored } from "../../lib/storage";
+import { parseJson, useStored } from "../../lib/storage";
 import { codeKey, reportKey } from "../../lib/parsers";
 import { addAgency, parseAgencyStore } from "./agencyStore";
 import { addToStore, parseReportStore, removeFromStore } from "./reportStore";
@@ -13,20 +13,19 @@ const NOT_SAVED = "المتصفح رفض التخزين، فستضيع الأر�
 
 /** السجل السنوي المحفوظ في المتصفح. update تأخذ دالة وتعيد false إن تعذّر الحفظ. */
 export function useLedger() {
-  const [ledger] = useStored(KEY, parseLedger);
-  return { ledger, update: (fn) => updateStored(KEY, parseLedger, fn) };
+  const [ledger, , update] = useStored(KEY, parseLedger);
+  return { ledger, update };
 }
 
 /** تقارير Videcom المحفوظة في المتصفح. */
 export function useReportStore() {
-  const [reports] = useStored(REPORTS_KEY, parseReportStore);
-  return { reports, update: (fn) => updateStored(REPORTS_KEY, parseReportStore, fn) };
+  const [reports, , update] = useStored(REPORTS_KEY, parseReportStore);
+  return { reports, update };
 }
 
 /** أرقام التقرير الشامل المحفوظة. add تعيد رسالة إن لم يُحفظ، أو null. */
 export function useAgencyStore() {
-  const [agency] = useStored(AGENCY_KEY, parseAgencyStore);
-  const update = (fn) => updateStored(AGENCY_KEY, parseAgencyStore, fn);
+  const [agency, , update] = useStored(AGENCY_KEY, parseAgencyStore);
   const add = (report) => {
     if (report.warnings.length) return "لم تُحفظ أرقام الشامل، لأن فيه ما يحتاج مراجعة.";
     return update((current) => addAgency(current, report)) ? null : "لم تُحفظ أرقام الشامل: مساحة المتصفح ممتلئة أو محظورة.";
