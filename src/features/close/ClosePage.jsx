@@ -169,7 +169,7 @@ export default function ClosePage() {
         ? {
             tone: "ok",
             title: `أُقفل شهر ${month.label}`,
-            text: "حُفظت الأرقام في هذا المتصفح. نزّل نسخة احتياطية من الأرشيف أدناه.",
+            text: "حُفظت الأرقام في هذا المتصفح. نزّل نسخة احتياطية من أسفل الصفحة.",
           }
         : {
             tone: "error",
@@ -364,7 +364,7 @@ export default function ClosePage() {
         </>
       )}
 
-      <ArchiveCard archive={archive} agency={agencyStore.agency} onSave={saveArchive} />
+      <ArchiveCard archive={archive} agency={agencyStore.agency} ledger={sync.ledger} onSave={saveArchive} />
     </>
   );
 }

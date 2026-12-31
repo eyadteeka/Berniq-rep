@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { parseJson, updateStored, useStored } from "../../lib/storage";
+import { parseJson, readStored, updateStored, useStored } from "../../lib/storage";
 import { codeKey, reportKey } from "../../lib/parsers";
-import { addAgency, parseAgencyStore } from "./agencyStore";
+import { addAgency, agencyGap, parseAgencyStore } from "./agencyStore";
 import { addToStore, parseReportStore, removeFromStore } from "./reportStore";
 import { parseLedger, partsFromReports, resolvePart, syncParts, undoSync } from "./ledger";
 
@@ -34,7 +34,7 @@ export function useAgencyStore() {
   return { agency, update, add };
 }
 
-const parseSign = (raw) => {
+export const parseSign = (raw) => {
   const value = parseJson(raw);
   return typeof value === "string" ? value : "";
 };
@@ -45,35 +45,65 @@ export function useManagerSign() {
   return { sign, isManager: (code) => Boolean(sign) && codeKey(sign) === codeKey(code), setSign };
 }
 
+function mergeResults(a, b) {
+  const joined = (pick) => [...pick(a), ...pick(b)];
+  return {
+    ...b,
+    added: joined((r) => r.added),
+    same: a.same + b.same,
+    conflicts: a.conflicts + b.conflicts,
+    strangers: [...new Set(joined((r) => r.strangers))],
+    problems: [...new Set(joined((r) => r.problems))],
+    storedKeys: joined((r) => r.storedKeys),
+    undo: {
+      touched: joined((r) => r.undo.touched),
+      waiting: joined((r) => r.undo.waiting),
+      joined: joined((r) => r.undo.joined),
+    },
+  };
+}
+
 /** يضيف ما يُرفع في أي أداة إلى السجل السنوي، ويحتفظ بنتيجة آخر رفعة للعرض والتراجع. */
 export function useLedgerSync() {
   const { ledger, update } = useLedger();
   const store = useReportStore();
   const [result, setResult] = useState(null);
 
-  const addParts = ({ parts, problems = [] }, people, storedKeys = []) => {
+  // held: تقارير خالفت الشامل فلم تُحفظ. base: نتيجة الرفعة نفسها قبل حفظ المعلّق منها، فيشملهما تراجع واحد.
+  const addParts = ({ parts, problems = [] }, people, { storedKeys = [], held = [], base = null } = {}) => {
     let outcome;
     const saved = update((current) => {
       outcome = syncParts(current, parts, people);
       return outcome.ledger;
     });
-    setResult({ ...outcome, storedKeys, problems: saved ? problems : [NOT_SAVED, ...problems] });
+    const next = { ...outcome, storedKeys, held, problems: saved ? problems : [NOT_SAVED, ...problems] };
+    setResult(base ? mergeResults(base, next) : next);
+  };
+
+  const save = (reports, more) => {
+    const before = new Set(store.reports.map(reportKey));
+    const { parts, problems } = partsFromReports(reports);
+    const saved = store.update((current) => addToStore(current, reports));
+    addParts(
+      { parts, problems: saved ? problems : ["لم تُحفظ التقارير نفسها: مساحة المتصفح ممتلئة أو محظورة.", ...problems] },
+      {},
+      { ...more, storedKeys: reports.map(reportKey).filter((key) => !before.has(key)) },
+    );
   };
 
   return {
     ledger,
     result,
     addParts,
+    /** التقرير الذي يخالف الشامل المحفوظ لا يُكتب في السجل حتى يوافق المستخدم. */
     addReports: (reports) => {
-      const before = new Set(store.reports.map(reportKey));
-      const { parts, problems } = partsFromReports(reports);
-      const saved = store.update((current) => addToStore(current, reports));
-      addParts(
-        { parts, problems: saved ? problems : ["لم تُحفظ التقارير نفسها: مساحة المتصفح ممتلئة أو محظورة.", ...problems] },
-        {},
-        reports.map(reportKey).filter((key) => !before.has(key)),
-      );
+      // يُقرأ الآن لا من آخر عرض: الشامل قد يكون وصل في الرفعة نفسها.
+      const agency = readStored(AGENCY_KEY, parseAgencyStore);
+      const checked = reports.map((report) => ({ report, gap: agencyGap(agency, report) }));
+      const held = checked.filter(({ gap }) => gap?.diff);
+      save(checked.filter(({ gap }) => !gap?.diff).map(({ report }) => report), { held });
     },
+    saveHeld: () => save(result.held.map(({ report }) => report), { base: result }),
     resolve: (part, choice) => update((current) => resolvePart(current, part, choice)),
     undo: () => {
       update((current) => undoSync(current, result.undo));

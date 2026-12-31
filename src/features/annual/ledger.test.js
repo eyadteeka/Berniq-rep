@@ -16,7 +16,6 @@ import {
   resolvePart,
   syncParts,
   templateYear,
-  toLedgerBackup,
   undoSync,
   yearTable,
 } from "./ledger";
@@ -207,11 +206,11 @@ describe("yearTable and edits", () => {
 });
 
 describe("storage", () => {
-  it("survives saving and backup, and drops damaged cells", () => {
+  it("survives saving, reads the old backup file, and drops damaged cells", () => {
     const ledger = upload(upload(emptyLedger(), first).ledger, report("1dec to 1dec", [["01/12/2026", "1"]])).ledger;
     expect(ledger.pending).toHaveLength(1);
     expect(parseLedger(JSON.stringify(ledger))).toEqual(ledger);
-    expect(readLedgerBackup(toLedgerBackup(ledger, [first], { 202612: { 1: {} } }))).toEqual({
+    expect(readLedgerBackup(JSON.stringify({ kind: "berniq-annual-ledger", version: 1, ledger, reports: [first], agency: { 202612: { 1: {} } } }))).toEqual({
       ledger,
       reports: [first],
       agency: { 202612: { 1: {} } },

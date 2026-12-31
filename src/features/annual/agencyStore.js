@@ -127,6 +127,38 @@ export function compareStored(stored, ym, people) {
   };
 }
 
+/**
+ * فرق تقرير موظف عن الشامل المحفوظ في الأيام التي يغطيها الاثنان: { agency, report, diff }.
+ * null إن لم يغطِّ الشامل أي يوم من مدة التقرير، فلا حكم عليه.
+ */
+export function agencyGap(store, report) {
+  if (!report.agentId || !report.days.length) return null;
+  const [from, to] = reportRange(report);
+  const code = codeKey(report.agentId);
+  const own = new Map(report.days.map((d) => [d.key, d.total]));
+  let covered = 0;
+  let days = 0;
+  let agency = 0;
+  let total = 0;
+  for (let ym = ymOf(from); ym <= ymOf(to); ym += ym % 100 === 12 ? 89 : 1) {
+    const last = daysInMonth(Math.floor(ym / 100), (ym % 100) - 1);
+    for (let day = 1; day <= last; day += 1) {
+      const key = ym * 100 + day;
+      if (key < from || key > to) continue;
+      days += 1;
+      const codes = store[ym]?.[day];
+      if (!codes) continue;
+      covered += 1;
+      agency += codes[code] ?? 0;
+      total += own.get(key) ?? 0;
+    }
+  }
+  if (!covered) return null;
+  // المجموع المطبوع يخص مدة التقرير كلها، فلا يدخل إلا إن غطّاها الشامل كاملة.
+  if (covered === days && report.reportedTotal !== null) total = report.reportedTotal;
+  return { agency: round2(agency), report: round2(total), diff: round2(agency - total) };
+}
+
 /** حالة كل شهر في السنة: [{ ym, label, total, match }]، وmatch فارغة إن لم يُرفع شامله. */
 export function yearMatches(store, table, year) {
   return MONTHS_AR.map((name, index) => {
