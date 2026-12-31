@@ -16,7 +16,7 @@ export default function LedgerSync({ sync }) {
     <Card className="no-print">
       <CardHead
         title="السجل السنوي"
-        hint="كل تقرير يُرفع يُحفظ في جدول السنة تلقائيًا. القيمة المختلفة عن المحفوظ لا تُكتب إلا بقرارك."
+        hint="كل تقرير يُرفع يُحفظ في جدول السنة تلقائيًا، إلا ما خالف الشامل. القيمة المختلفة عن المحفوظ لا تُكتب إلا بقرارك."
       />
 
       {result?.problems.length > 0 && (
@@ -26,6 +26,24 @@ export default function LedgerSync({ sync }) {
               <li key={p}>{p}</li>
             ))}
           </ul>
+        </Alert>
+      )}
+
+      {result?.held.length > 0 && (
+        <Alert tone="warn" title="تقارير لم تُحفظ لأنها لا تطابق الشامل">
+          <ul className="b-annual__list">
+            {result.held.map(({ report, gap }, i) => (
+              <li key={i}>
+                <bdi>{report.agentId}</bdi> (<bdi>{report.file}</bdi>): الشامل <span className="num">{money(gap.agency)}</span>{" "}
+                والتقرير <span className="num">{money(gap.report)}</span>، الفرق <span className="num">{money(gap.diff)}</span>
+              </li>
+            ))}
+          </ul>
+          ارفع التقرير الصحيح، أو شاملًا أحدث إن كان المحفوظ أقدم من التقرير.
+          <br />
+          <Button variant="secondary" size="sm" onClick={sync.saveHeld}>
+            احفظها في السجل رغم الفرق
+          </Button>
         </Alert>
       )}
 

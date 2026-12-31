@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { STORES } from "../features/backup/backup";
 import { parseJson, storedKeys, useStored } from "../lib/storage";
 import airport from "../assets/office-airport.webp";
 import main from "../assets/office-main.webp";
@@ -10,10 +11,7 @@ export const BRANCHES = [
 ];
 
 /** مفاتيح ما قبل الفصل. ما وُجد منها يبقى مكانه ويُقرأ لمكتب واحد يحدده المستخدم. */
-const OLD_KEYS = [
-  "annual_ledger", "stored_reports", "agency_months", "manager_sign", "month_archive",
-  "sheet_info", "schedule_employees", "schedule_offices", "schedule_last",
-];
+const OLD_KEYS = STORES.map((s) => s.key);
 
 const byId = (id) => BRANCHES.find((b) => b.id === id) ?? null;
 const parseOwner = (raw) => byId(parseJson(raw))?.id ?? null;

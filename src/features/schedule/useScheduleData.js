@@ -1,5 +1,4 @@
-import { useContext } from "react";
-import { parseJson, StoreScope, useStored } from "../../lib/storage";
+import { parseJson, useStored } from "../../lib/storage";
 import { SHIFTS } from "./scheduleEngine";
 
 export function parseNameList(raw) {
@@ -32,9 +31,13 @@ const DEFAULT_OFFICES = [
 ];
 const isDefault = (id) => DEFAULT_OFFICES.some((o) => o.id === id);
 
-/** القوائم المحفوظة قديمًا فيها المكاتب المضافة فقط، فتُكمَّل بالمكاتب الأساسية. */
-export function parseOffices(raw) {
+/**
+ * القوائم المحفوظة قديمًا فيها المكاتب المضافة فقط، فتُكمَّل بالمكاتب الأساسية.
+ * وهذه كلها أسماء للمطار، فالمكتب الرئيسي يبدأ بلا اسم ويكتبه المستخدم.
+ */
+export function parseOffices(raw, key = "") {
   const saved = parseNameList(raw);
+  if (key.startsWith("main:")) return saved;
   return [...DEFAULT_OFFICES.filter((d) => !saved.some((o) => o.id === d.id)), ...saved];
 }
 
@@ -49,9 +52,7 @@ export function removeOffice(list, id) {
 export const officeValue = ({ id }) => (isDefault(id) ? id : `office_${id}`);
 
 export function useOffices() {
-  // المكاتب الأساسية كلها أسماء للمطار، فالمكتب الرئيسي يبدأ بلا اسم ويكتبه المستخدم.
-  const parse = useContext(StoreScope) === "main:" ? parseNameList : parseOffices;
-  const [items, save] = useStored("schedule_offices", parse);
+  const [items, save] = useStored("schedule_offices", parseOffices);
   return {
     offices: items.filter((o) => !o.removed),
     add: (name) => save([...items, { id: Date.now(), name }]),

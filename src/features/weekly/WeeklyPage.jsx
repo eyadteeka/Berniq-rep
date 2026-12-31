@@ -10,7 +10,7 @@ import FileDrop from "../../components/ui/FileDrop";
 import { IconChart, IconWeek } from "../../components/ui/Icons";
 import { getTool } from "../../data/tools";
 import { money, toNumber } from "../../lib/format";
-import { codeKey, dropDuplicateReports, parseReportFiles, reportWarnings, reportsOverlap, sameAgent } from "../../lib/parsers";
+import { codeKey, dropDuplicateReports, parseReportFiles, reportWarnings } from "../../lib/parsers";
 import LedgerSync from "../annual/LedgerSync";
 import { useAgencyStore, useLedgerSync, useManagerSign } from "../annual/useLedger";
 import ReconcileCard from "../sales/ReconcileCard";
@@ -19,7 +19,7 @@ import SheetDownloads from "../shared/SheetDownloads";
 import SheetInfoFields from "../shared/SheetInfoFields";
 import { useSheetInfo } from "../shared/useSheetInfo";
 import WeeklySheet from "./WeeklySheet";
-import { buildWeek, fullWeeks, previousWeek, showDay } from "./weeklyEngine";
+import { buildWeek, fullWeeks, previousWeek, reviewWeek, showDay } from "./weeklyEngine";
 import { exportWeeklyExcel, weekFilename } from "./weeklySheet";
 
 const tool = getTool("weekly");
@@ -35,13 +35,6 @@ function namesFrom(ledger) {
 /** ملاحظات تقارير الموظفين التي تخص الأسبوع المختار. */
 function fileWarnings({ reports, duplicates }, week) {
   const out = duplicates.map((d) => `${d.file}: نسخة مكرّرة من تقرير آخر، فلم تُحسب.`);
-  reports.forEach((a, i) =>
-    reports.slice(i + 1).forEach((b) => {
-      if (sameAgent(a, b) && reportsOverlap(a, b)) {
-        out.push(`${a.agentId}: الملفان ${a.file} و${b.file} يغطيان أيامًا مشتركة، وقد تكون مبيعاتها محسوبة مرتين.`);
-      }
-    }),
-  );
   const own = reports.map((r) => ({
     ...r,
     unresolvedRefunds: r.unresolvedRefunds.filter((u) => u.key >= week.from && u.key <= week.to),
@@ -143,14 +136,20 @@ export default function WeeklyPage() {
 
 function WeekReport({ data, ledger, store }) {
   const info = useSheetInfo();
-  const { isManager, setSign } = useManagerSign();
+  const { sign, isManager, setSign } = useManagerSign();
   const sheetRef = useRef(null);
   const [picked, setPicked] = useState(data.weeks[0].from);
   const [typed, setTyped] = useState({});
+  // نص الملاحظات التي أُقرّ بها: أي تغيير فيها أو في الأسبوع يطلب إقرارًا جديدًا.
+  const [accepted, setAccepted] = useState("");
 
   const week = data.weeks.find((w) => w.from === picked);
   const report = buildWeek({ ...data, week, names: namesFrom(ledger) });
-  const warnings = [...report.warnings, ...fileWarnings(data, week)];
+  const review = reviewWeek({ report, reports: data.reports, managerSign: sign });
+  const warnings = [...report.warnings, ...review.warnings, ...fileWarnings(data, week)];
+  const noted = JSON.stringify([week.from, warnings]);
+  const blocked = review.blockers.length > 0;
+  const ready = !blocked && (!warnings.length || accepted === noted);
 
   // ما يكتبه المستخدم يعلو على المحفوظ، ومسحه يعيد المحفوظ.
   const saved = previousWeek(store, week.from, report.people, isManager);
@@ -164,6 +163,11 @@ function WeekReport({ data, ledger, store }) {
 
   return (
     <>
+      {blocked && (
+        <Alert tone="error" title="لا تُنزَّل ورقة هذا الأسبوع قبل معالجة هذه النقاط">
+          <List items={review.blockers} />
+        </Alert>
+      )}
       {warnings.length > 0 && (
         <Alert tone="warn" title="راجع قبل الاعتماد">
           <List items={warnings} />
@@ -173,7 +177,7 @@ function WeekReport({ data, ledger, store }) {
       <ReconcileCard match={report.match} />
 
       <Card>
-        <CardHead step="2" title="ورقة الأسبوع للتسليم" hint="هذه هي الورقة كما ستُسلَّم: صفحة A4 واحدة." />
+        <CardHead step="2" title="ورقة الأسبوع للتسليم" hint={ready ? "هذه هي الورقة كما ستُسلَّم: صفحة A4 واحدة." : "معاينة للاطلاع فقط. يظهر زر التنزيل بعد معالجة الملاحظات أعلاه."} />
         <div className="b-sales__info">
           <FieldRow>
             <Field label="الأسبوع">
@@ -223,12 +227,24 @@ function WeekReport({ data, ledger, store }) {
           </Alert>
         )}
         <WeeklySheet ref={sheetRef} report={report} previous={previous} office={office} supervisor={supervisor} />
-        <SheetDownloads
-          sheetRef={sheetRef}
-          filename={weekFilename(report)}
-          info={info}
-          toExcel={() => exportWeeklyExcel({ report, previous, office, supervisor })}
-        />
+        {!blocked && warnings.length > 0 && (
+          <label className="b-sales__consent">
+            <input
+              type="checkbox"
+              checked={accepted === noted}
+              onChange={(e) => setAccepted(e.target.checked ? noted : "")}
+            />
+            راجعت الملاحظات أعلاه وأريد تسليم الورقة بهذه الأرقام.
+          </label>
+        )}
+        {ready && (
+          <SheetDownloads
+            sheetRef={sheetRef}
+            filename={weekFilename(report)}
+            info={info}
+            toExcel={() => exportWeeklyExcel({ report, previous, office, supervisor })}
+          />
+        )}
       </Card>
 
       <Card>

@@ -7,11 +7,11 @@ import Alert from "../../components/ui/Alert";
 import FileDrop from "../../components/ui/FileDrop";
 import EmptyState from "../../components/ui/EmptyState";
 import OfficialSheet from "../../components/ui/OfficialSheet";
-import { IconDownload, IconLedger, IconUpload } from "../../components/ui/Icons";
+import { IconLedger, IconUpload } from "../../components/ui/Icons";
 import { codeKey, parseReportFiles, reportKey, reportWarnings } from "../../lib/parsers";
-import { downloadBlob } from "../../lib/download";
 import { useStored } from "../../lib/storage";
 import { getTool } from "../../data/tools";
+import ClosedGaps from "../close/ClosedGaps";
 import { parseArchive } from "../close/closeEngine";
 import SheetDownloads from "../shared/SheetDownloads";
 import SheetInfoFields from "../shared/SheetInfoFields";
@@ -31,14 +31,12 @@ import {
   editCell,
   partsFromArchive,
   partsFromTemplate,
-  readLedgerBackup,
   removePerson,
   renamePerson,
   templateYear,
-  toLedgerBackup,
   yearTable,
 } from "./ledger";
-import { parseAgencyStore, removeAgency, yearMatches } from "./agencyStore";
+import { removeAgency, yearMatches } from "./agencyStore";
 import StoredReports from "./StoredReports";
 import { removeFromStore } from "./reportStore";
 import YearMatch from "./YearMatch";
@@ -86,7 +84,6 @@ export default function AnnualPage() {
   const [archive] = useStored("month_archive", parseArchive);
   const info = useSheetInfo();
   const sheetRef = useRef(null);
-  const restoreRef = useRef(null);
 
   const [year, setYear] = useState(THIS_YEAR);
   const [reportFiles, setReportFiles] = useState([]);
@@ -164,25 +161,6 @@ export default function AnnualPage() {
   const removeMonthAgency = (ym, label) => {
     if (!window.confirm(`حذف أرقام الشامل لشهر ${label}؟ الجدول نفسه لا يتغيّر، ويمكنك رفع الشامل من جديد.`)) return;
     agencyStore.update((current) => removeAgency(current, ym));
-  };
-
-  const restore = async (e) => {
-    const [file] = e.target.files;
-    e.target.value = "";
-    if (!file) return;
-    try {
-      const { ledger: backup, reports, agency } = readLedgerBackup(await file.text());
-      const hasData = Object.keys(ledger.years).length > 0 || store.reports.length > 0;
-      if (hasData && !window.confirm("النسخة الاحتياطية ستحلّ محل السجل السنوي والتقارير المحفوظة الآن كلها. متابعة؟")) return;
-      reset();
-      const stored = store.update(() => reports);
-      // النسخ القديمة بلا أرقام الشامل، فيبقى المحفوظ منها كما هو.
-      if (agency) agencyStore.update(() => parseAgencyStore(JSON.stringify(agency)));
-      edit(() => backup);
-      if (!stored) setMessage({ tone: "error", text: "استُرجع الجدول، ولم تُحفظ التقارير: مساحة المتصفح ممتلئة أو محظورة." });
-    } catch (err) {
-      setMessage({ tone: "error", text: err.message });
-    }
   };
 
   return (
@@ -290,6 +268,7 @@ export default function AnnualPage() {
         {table.rows.length ? (
           <>
             <AnnualTable
+              key={year}
               table={table}
               waiting={(code, month) =>
                 pendingHere.some((p) => p.month === month && codeKey(p.code) === codeKey(code))
@@ -314,29 +293,7 @@ export default function AnnualPage() {
           onAdd={(person) => edit((l) => addPerson(l, year, person))}
         />
 
-        <CardActions>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={IconDownload}
-            disabled={!Object.keys(ledger.years).length}
-            onClick={() =>
-              downloadBlob(
-                "السجل_السنوي_نسخة_احتياطية.json",
-                new Blob([toLedgerBackup(ledger, store.reports, agencyStore.agency)], { type: "application/json" }),
-              )
-            }
-          >
-            نسخة احتياطية
-          </Button>
-          <Button variant="secondary" size="sm" icon={IconUpload} onClick={() => restoreRef.current.click()}>
-            استرجاع نسخة
-          </Button>
-          <input ref={restoreRef} type="file" accept=".json,application/json" hidden onChange={restore} />
-        </CardActions>
-        <p className="b-annual__legend">
-          السجل محفوظ في هذا المتصفح على هذا الجهاز فقط، ومسح بيانات المتصفح يحذفه.
-        </p>
+        <ClosedGaps archive={archive} ledger={ledger} year={year} />
         {message && <Alert tone={message.tone}>{message.text}</Alert>}
       </Card>
 

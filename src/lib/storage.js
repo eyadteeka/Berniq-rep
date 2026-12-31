@@ -2,7 +2,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 
 /**
  * قيم محفوظة في المتصفح ومشتركة بين الصفحات المفتوحة.
- * كل مفتاح له دالة parse تحوّل النص المخزَّن (أو null) إلى قيمة صالحة دائمًا.
+ * كل مفتاح له دالة parse تحوّل النص المخزَّن (أو null) إلى قيمة صالحة دائمًا، ويصلها المفتاح ببادئته.
  */
 
 /**
@@ -23,13 +23,13 @@ function readRaw(key) {
   }
 }
 
-function readStored(key, parse) {
-  if (!cache.has(key)) cache.set(key, parse(readRaw(key)));
+export function readStored(key, parse) {
+  if (!cache.has(key)) cache.set(key, parse(readRaw(key), key));
   return cache.get(key);
 }
 
 /** يعيد false إن تعذّر الحفظ (تخزين ممتلئ أو محظور)، وتبقى القيمة حتى إغلاق الصفحة. */
-function writeStored(key, value) {
+export function writeStored(key, value) {
   cache.set(key, value);
   let saved = true;
   try {
@@ -71,6 +71,9 @@ export function storedKeys() {
     return [];
   }
 }
+
+/** قيمة محسوبة من عدة مفاتيح، تُعاد مع كل تغيير في المحفوظ. compute تعيد نصًا أو رقمًا. */
+export const useStoredSnapshot = (compute) => useSyncExternalStore(subscribe, compute);
 
 /** JSON.parse لا يرمي خطأ: المحتوى التالف يُعامل كأنه غير موجود. */
 export function parseJson(raw) {

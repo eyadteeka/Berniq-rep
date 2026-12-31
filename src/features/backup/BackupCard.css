@@ -1,0 +1,9 @@
+.b-backup {
+  width: 100%;
+  max-width: var(--shell-max);
+  margin: 0 auto;
+  padding: 0 var(--sp-5) var(--sp-7);
+}
+@media (max-width: 640px) {
+  .b-backup { padding-inline: var(--sp-4); }
+}

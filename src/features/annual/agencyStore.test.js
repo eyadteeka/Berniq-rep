@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addAgency, compareStored, parseAgencyStore, removeAgency, yearMatches } from "./agencyStore";
+import { parseAgentFopLines } from "../../lib/parsers";
+import { addAgency, agencyGap, compareStored, parseAgencyStore, removeAgency, yearMatches } from "./agencyStore";
 import { editCell, emptyLedger, syncParts, yearTable } from "./ledger";
 
 // أرقام ورموز وهمية.
@@ -60,6 +61,32 @@ describe("compareStored", () => {
     const later = { ...days, 5: 40 };
     expect(compareStored(partial, 202612, [person({ total: 140.25, days: later })])).toMatchObject({ status: "matched", full: false, to: 2 });
     expect(compareStored(partial, 202612, [person({ total: 140.25, days: null })]).status).toBe("partial");
+  });
+});
+
+describe("agencyGap", () => {
+  const store = addAgency({}, december);
+  const own = (range, rows, printed) =>
+    parseAgentFopLines([
+      "AgentID: 1111aa",
+      `Range from: ${range}`,
+      ...rows.map(([date, amount]) => `${date} 10:15:00 AB12CD NB0121 MRA-TUN OK LYD 0 ${amount} MMM`),
+      ...(printed === undefined ? [] : [`01/01/1900 Total 0 ${printed}`]),
+    ]);
+  const sales = [["01/12/2026", "150.25"], ["02/12/2026", "-50"]];
+
+  it("compares only the days both reports cover", () => {
+    expect(agencyGap(store, own("1dec to 31dec", sales))).toMatchObject({ diff: 0 });
+    expect(agencyGap(store, own("30nov to 2dec", [["30/11/2026", "9"], ...sales]))).toMatchObject({ diff: 0 });
+    expect(agencyGap(store, own("1dec to 1dec", [["01/12/2026", "100"]]))).toEqual({ agency: 150.25, report: 100, diff: 50.25 });
+  });
+
+  it("trusts the printed total over the lines", () => {
+    expect(agencyGap(store, own("1dec to 31dec", sales, "90"))).toMatchObject({ report: 90, diff: 10.25 });
+  });
+
+  it("does not judge a report whose days the comprehensive one does not cover", () => {
+    expect(agencyGap(store, own("1nov to 30nov", [["01/11/2026", "5"]]))).toBeNull();
   });
 });
 

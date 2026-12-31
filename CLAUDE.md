@@ -35,4 +35,4 @@
 - مكتبات PDF وExcel تأتي من cdnjs في `index.html` وتُستعمل عبر `src/lib/vendors.js`، لا بـ import. ‏`exceljs` في devDependencies للاختبارات فقط.
 - SheetJS للقراءة، وExcelJS لكتابة الملفات الجديدة. الملف السنوي يُعدَّل بـ `src/lib/xlsxPatch.js` لأن إعادة كتابته بأي مكتبة تفقده تنسيقه.
 - البناء ملف HTML واحد بصيغة IIFE، و`scripts-postbuild.mjs` ضروري ليعمل من القرص ومن GitHub Pages.
-- بيانات المستخدم في localStorage عبر `src/lib/storage.js`. تغيير شكلها أو أسماء مفاتيحها يُفقد المكتب بياناته المحفوظة، فحافظ على قراءة الشكل القديم.
+- بيانات المستخدم في localStorage عبر `src/lib/storage.js`. كل مفتاح جديد يُضاف إلى `STORES` في `src/features/backup/backup.js` ليدخل النسخة الاحتياطية. تغيير شكلها أو أسماء مفاتيحها يُفقد المكتب بياناته المحفوظة، فحافظ على قراءة الشكل القديم.
