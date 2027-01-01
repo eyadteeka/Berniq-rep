@@ -7,11 +7,16 @@ import { money, parseDayKey, round2, toNumber } from "./format";
  *    ثم «رقم التذكرة ووقت البيع».                                      *
  *    سطر البيانات: الاسم RLOC Route (Class) Flt# FlightDate Status    *
  *                  أرقام… NetFare W/Tax AgentID                       *
+ *    عند حافة الصفحة قد تنطبع الأسطر الثلاثة على ارتفاع واحد، فيأتي     *
+ *    التاريخ أو رقم التذكرة بين (Class) وFlt#.                          *
  *    اسم المسافر لا يُقرأ ولا يُحفظ.                                     *
  * ------------------------------------------------------------------ */
 
-const ROW = /\b([A-Z0-9]{6}) ([A-Z]{3}-[A-Z]{3}) \(\w*\) [A-Z0-9]{2}\d+ \d{2}\/\d{2}\/\d{4} (.+)$/;
-const TICKET = /^(\d{10})\/\d+\b/;
+// رمز الشركة في Flt# فيه حرف دائمًا، وبه يُفرَّق عن «215 تاريخ البيع» المنطبع على السطر نفسه.
+const ROW =
+  /\b([A-Z0-9]{6}) ([A-Z]{3}-[A-Z]{3}) \(\w*\)((?: [\d/:]+)*) (?:[A-Z][A-Z0-9]|\d[A-Z])\d+ \d{2}\/\d{2}\/\d{4} (.+)$/;
+const ISSUED = /(?:^| )(\d{2}\/\d{2}\/\d{4})(?= |$)/;
+const TICKET = /(?:^| )(\d{10})\/\d+\b/;
 const isAmount = (token) => /^-?[\d,]*\.?\d+$/.test(token);
 const sum = (list, pick) => round2(list.reduce((s, x) => s + pick(x), 0));
 
@@ -46,20 +51,21 @@ export function readAgencyReport(lines) {
     const issued = line.match(/^\d{3} (\d{2}\/\d{2}\/\d{4})$/);
     if (issued) day = parseDayKey(issued[1]);
 
-    const ticket = line.match(TICKET);
-    if (ticket && txns.length) txns.at(-1).ticket ??= ticket[1];
-
     const totals = line.match(/^TOTALS for ([A-Z]{3}) (.+)$/);
     if (totals) printed[totals[1]] = toNumber(totals[2].split(" ").at(-2));
 
     const row = line.match(ROW);
     if (!row) {
+      const ticket = line.match(TICKET);
+      if (ticket && txns.length) txns.at(-1).ticket ??= ticket[1];
       // سطر يشبه سطر بيانات ولم يُفهم يُعدّ ولا يُهمل بصمت.
       if (/ [A-Z]{3}-[A-Z]{3} /.test(line)) skipped += 1;
       return;
     }
+    const merged = row[3].match(ISSUED);
+    if (merged) day = parseDayKey(merged[1]);
     // بعد الحالة أرقام متتابعة آخرها NetFare ثم W/Tax، ويليها رمز الموظف.
-    const [status, ...cells] = row[3].split(" ");
+    const [status, ...cells] = row[4].split(" ");
     const at = cells.findIndex((c) => !isAmount(c));
     if (at < 2 || !currency || !day) {
       skipped += 1;
@@ -69,13 +75,15 @@ export function readAgencyReport(lines) {
       rloc: row[1],
       route: row[2],
       status,
-      ticket: null,
+      ticket: row[3].match(TICKET)?.[1] ?? null,
       key: day.key,
       date: day.display,
       currency,
       amount: toNumber(cells[at - 2]),
       agentId: cells[at],
     });
+    // لكل تذكرة تاريخها، فإن لم يُقرأ تُعدّ مع ما لم يُقرأ بدل أن تأخذ تاريخ التي قبلها.
+    day = null;
   });
 
   if (!txns.length) throw new Error("لم يُعثر على مبيعات في التقرير الشامل.");
