@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { findAirport } from "../../data/airports";
 import { parseAgentFopLines, readAgentFopLines } from "../../lib/parsers";
-import { buildWeek, change, fullWeeks, previousWeek, shiftDay, weekTickets } from "./weeklyEngine";
+import { buildWeek, change, fullWeeks, previousWeek, reviewWeek, shiftDay, weekTickets } from "./weeklyEngine";
 import { buildWeeklyWorkbook } from "./weeklySheet";
 
 // أرقام وحجوزات ورموز وهمية.
@@ -127,6 +127,27 @@ describe("buildWeek", () => {
   it("warns when a report stops before the week ends", () => {
     const w = makeWeek(["Range from: 01dec to 05dec", ...LINES.slice(1, 4)]);
     expect(w.warnings.join()).toContain("لا يغطي الأسبوع كله");
+  });
+});
+
+describe("reviewWeek", () => {
+  const review = (w, more = {}) => reviewWeek({ report: w, reports: [], ...more });
+
+  it("needs consent for a sign without a report, unless it is the manager's", () => {
+    expect(review(makeWeek())).toMatchObject({ blockers: [], warnings: [expect.stringContaining("9999ZZ")] });
+    expect(review(makeWeek(), { managerSign: "9999zz" })).toEqual({ blockers: [], warnings: [] });
+  });
+
+  it("blocks an employee who misses the comprehensive report", () => {
+    const w = makeWeek(LINES.slice(0, 4));
+    expect(review(w).blockers.join()).toContain("1111AA");
+  });
+
+  it("blocks two files with the same days of one employee, only inside the week", () => {
+    const file = (name, key) => ({ agentId: "1111aa", file: name, days: [{ key }] });
+    const twice = (key) => review(makeWeek(), { reports: [file("a.pdf", key), file("b.pdf", key)] }).blockers;
+    expect(twice(20261203)).toHaveLength(1);
+    expect(twice(20261201)).toEqual([]);
   });
 });
 

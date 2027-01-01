@@ -3,7 +3,7 @@ import { officeValue, useOffices } from "../schedule/useScheduleData";
 
 const text = (v) => (typeof v === "string" ? v : "");
 
-function parseInfo(raw) {
+export function parseInfo(raw) {
   const saved = parseJson(raw) ?? {};
   return {
     office: text(saved.office) || "sales",

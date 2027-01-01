@@ -1,51 +1,28 @@
-import { useRef, useState } from "react";
-import { Card, CardHead, CardActions } from "../../components/ui/Card";
-import Button from "../../components/ui/Button";
-import Alert from "../../components/ui/Alert";
+import { Card, CardHead } from "../../components/ui/Card";
 import DataTable from "../../components/ui/DataTable";
-import { IconDownload, IconTrash, IconUpload } from "../../components/ui/Icons";
-import { downloadBlob } from "../../lib/download";
+import { IconTrash } from "../../components/ui/Icons";
 import { formatDate } from "../../lib/format";
 import { MATCH_LABELS } from "../annual/agencyStore";
-import { archiveList, mergeArchives, readBackup, recordStatus, toBackup } from "./closeEngine";
+import ClosedGaps from "./ClosedGaps";
+import { archiveList, recordStatus } from "./closeEngine";
 
 const dateOnly = (iso) => (iso ? formatDate(new Date(iso)) : "—");
 
-export default function ArchiveCard({ archive, agency, onSave }) {
-  const inputRef = useRef(null);
-  const [message, setMessage] = useState(null);
+export default function ArchiveCard({ archive, agency, ledger, onSave }) {
   const months = archiveList(archive);
-
-  const restore = async (e) => {
-    const [file] = e.target.files;
-    e.target.value = "";
-    if (!file) return;
-    try {
-      const incoming = readBackup(await file.text());
-      const stored = onSave(mergeArchives(archive, incoming));
-      setMessage(
-        stored
-          ? { tone: "ok", text: `استُرجع ${Object.keys(incoming).length} شهر. عند التكرار بقي الإقفال الأحدث.` }
-          : { tone: "error", text: "المتصفح رفض التخزين، فستضيع الأرقام عند إغلاق الصفحة." },
-      );
-    } catch (err) {
-      setMessage({ tone: "error", text: err.message });
-    }
-  };
 
   const remove = (record) => {
     if (!window.confirm(`حذف إقفال ${record.label} من الأرشيف؟ لا يمكن التراجع إلا من نسخة احتياطية.`)) return;
     const next = { ...archive };
     delete next[record.key];
     onSave(next);
-    setMessage(null);
   };
 
   return (
     <Card className="b-close__archive">
       <CardHead
         title="الأشهر المقفلة"
-        hint="محفوظة في هذا المتصفح على هذا الجهاز فقط. مسح بيانات المتصفح يحذفها، فاحتفظ بنسخة احتياطية."
+        hint="أرقام كل شهر كما كانت وقت إقفاله. لا تتغيّر إلا بإقفاله من جديد."
       />
 
       {months.length > 0 ? (
@@ -82,34 +59,7 @@ export default function ArchiveCard({ archive, agency, onSave }) {
         <p className="b-close__note">لا توجد أشهر مقفلة بعد.</p>
       )}
 
-      <CardActions>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={IconDownload}
-          disabled={!months.length}
-          onClick={() =>
-            downloadBlob(
-              `أرشيف_برنيق_${months[0].key}.json`,
-              new Blob([toBackup(archive)], { type: "application/json" }),
-            )
-          }
-        >
-          نسخة احتياطية
-        </Button>
-        <Button variant="secondary" size="sm" icon={IconUpload} onClick={() => inputRef.current.click()}>
-          استرجاع نسخة
-        </Button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".json,application/json"
-          hidden
-          onChange={restore}
-        />
-      </CardActions>
-
-      {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      <ClosedGaps archive={archive} ledger={ledger} />
     </Card>
   );
 }

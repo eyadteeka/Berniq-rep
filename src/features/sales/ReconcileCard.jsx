@@ -68,7 +68,11 @@ function DifferentAgent({ agent }) {
       {differentReason(agent)}
       <Bookings
         gaps={agent.gaps}
-        text={(g) => `الحجز ${g.rloc} يوم ${g.date} قيمته ${money(g.agency)} في الشامل و${money(g.report)} في تقرير الموظف`}
+        text={(g) =>
+          g.agency === g.report
+            ? `الحجز ${g.rloc} يوم ${g.date}: مجموعه متساوٍ في الجهتين، لكن عملياته مختلفة، مثل بيع وترجيعه في جهة واحدة`
+            : `الحجز ${g.rloc} يوم ${g.date} قيمته ${money(g.agency)} في الشامل و${money(g.report)} في تقرير الموظف`
+        }
       />
     </Alert>
   );

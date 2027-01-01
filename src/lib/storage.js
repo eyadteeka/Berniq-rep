@@ -16,13 +16,13 @@ function readRaw(key) {
   }
 }
 
-function readStored(key, parse) {
+export function readStored(key, parse) {
   if (!cache.has(key)) cache.set(key, parse(readRaw(key)));
   return cache.get(key);
 }
 
 /** يعيد false إن تعذّر الحفظ (تخزين ممتلئ أو محظور)، وتبقى القيمة حتى إغلاق الصفحة. */
-function writeStored(key, value) {
+export function writeStored(key, value) {
   cache.set(key, value);
   let saved = true;
   try {
@@ -53,6 +53,9 @@ export function useStored(key, parse) {
   const value = useSyncExternalStore(subscribe, () => readStored(key, parse));
   return [value, (next) => writeStored(key, next)];
 }
+
+/** قيمة محسوبة من عدة مفاتيح، تُعاد مع كل تغيير في المحفوظ. compute تعيد نصًا أو رقمًا. */
+export const useStoredSnapshot = (compute) => useSyncExternalStore(subscribe, compute);
 
 /** تعديل على آخر قيمة محفوظة، للعمليات التي تنتظر قراءة ملفات قبل الحفظ. */
 export const updateStored = (key, parse, fn) => writeStored(key, fn(readStored(key, parse)));

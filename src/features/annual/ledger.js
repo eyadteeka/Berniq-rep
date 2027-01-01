@@ -419,10 +419,7 @@ export function parseLedger(raw) {
 
 const BACKUP_KIND = "berniq-annual-ledger";
 
-/** reports وagency: التقارير المخزّنة وأرقام الشامل لتنتقل مع السجل إلى جهاز آخر. */
-export const toLedgerBackup = (ledger, reports, agency) =>
-  JSON.stringify({ kind: BACKUP_KIND, version: 1, ledger, reports, agency }, null, 2);
-
+/** ملف السجل السنوي وحده، كما كان يُنزَّل قبل النسخة الاحتياطية الشاملة (features/backup). */
 export function readLedgerBackup(raw) {
   const data = parseJson(raw);
   if (data?.kind !== BACKUP_KIND) throw new Error("هذا ليس ملف نسخة احتياطية من السجل السنوي.");

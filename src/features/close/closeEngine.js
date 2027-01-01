@@ -10,6 +10,7 @@ import {
 import { parseJson } from "../../lib/storage";
 import { compareStored, matchReports } from "../annual/agencyStore";
 import { buildEntries } from "../annual/annualEngine";
+import { cellTotal, knownName } from "../annual/ledger";
 import { monthReports } from "../annual/reportStore";
 
 const monthKey = (year, index) => `${year}-${pad2(index + 1)}`;
@@ -220,9 +221,7 @@ export function parseArchive(raw) {
 
 const BACKUP_KIND = "berniq-month-archive";
 
-export const toBackup = (archive) =>
-  JSON.stringify({ kind: BACKUP_KIND, version: 1, months: archive }, null, 2);
-
+/** ملف الأرشيف وحده، كما كان يُنزَّل قبل النسخة الاحتياطية الشاملة (features/backup). */
 export function readBackup(raw) {
   const data = parseJson(raw);
   if (data?.kind !== BACKUP_KIND) throw new Error("هذا ليس ملف نسخة احتياطية من التطبيق.");
@@ -245,6 +244,25 @@ export function recordStatus(record, stored) {
   const ym = record.year * 100 + record.index + 1;
   if (!stored[ym]) return "none";
   return compareStored(stored[ym], ym, record.agents.map((a) => ({ ...a, days: null }))).status;
+}
+
+/**
+ * ما يختلف بين شهر مقفل والسجل السنوي: [{ code, name, closed, annual }].
+ * الموظف الذي لا قيمة له في السجل لا يُعدّ اختلافًا: «التقرير السنوي» يعرض إضافته.
+ */
+export function ledgerGaps(record, ledger) {
+  const year = ledger.years[record.year];
+  if (!year) return [];
+  const closed = new Map(record.agents.map((a) => [codeKey(a.code), a]));
+  const codes = new Set([...closed.keys(), ...Object.keys(year.cells)]);
+  return [...codes].flatMap((id) => {
+    const annual = cellTotal(year.cells[id]?.[record.index]);
+    const own = closed.get(id);
+    const total = own?.total ?? 0;
+    if (annual === null || Math.abs(annual - total) < 0.01) return [];
+    const code = own?.code ?? year.people.find((p) => codeKey(p.code) === id)?.code ?? id;
+    return [{ code, name: own && own.name !== own.code ? own.name : knownName(ledger, code), closed: total, annual }];
+  });
 }
 
 export const archiveList = (archive) =>

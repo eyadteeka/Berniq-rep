@@ -4,13 +4,14 @@ import {
   mergeArchives,
   monthDetail,
   parseArchive,
+  ledgerGaps,
   readBackup,
   recordStatus,
   reviewMonth,
-  toBackup,
   toRecord,
 } from "./closeEngine";
 import { addAgency } from "../annual/agencyStore";
+import { editCell, emptyLedger, partsFromReports, syncParts } from "../annual/ledger";
 import { parseAnnualSheet } from "../annual/annualEngine";
 import { parseAgentFopLines } from "../../lib/parsers";
 import { MONTH_KEYS } from "../../lib/format";
@@ -94,9 +95,9 @@ describe("reviewMonth", () => {
 describe("archive", () => {
   const record = (closedAt) => toRecord(reviewMonth({ reports: [ali(), sara()] }), "مشرف", closedAt);
 
-  it("survives a backup round trip", () => {
+  it("reads the old archive backup file", () => {
     const archive = { "2026-08": record("2026-09-01T00:00:00.000Z") };
-    expect(readBackup(toBackup(archive))).toEqual(archive);
+    expect(readBackup(JSON.stringify({ kind: "berniq-month-archive", version: 1, months: archive }))).toEqual(archive);
   });
 
   it("rejects foreign files and drops damaged months", () => {
@@ -111,6 +112,26 @@ describe("archive", () => {
     const newer = { "2026-08": { ...record("2026-09-05T00:00:00.000Z"), total: 1 } };
     expect(mergeArchives(older, newer)["2026-08"].total).toBe(1);
     expect(mergeArchives(newer, older)["2026-08"].total).toBe(1);
+  });
+});
+
+describe("ledgerGaps", () => {
+  const record = toRecord(reviewMonth({ reports: [ali(), sara()] }), "مشرف");
+  const { ledger } = syncParts(emptyLedger(), partsFromReports([ali(), sara()]).parts);
+  const at = { year: 2026, month: 7 };
+
+  it("is empty while the closed month and the annual table agree, or the table has no such month", () => {
+    expect(ledgerGaps(record, ledger)).toEqual([]);
+    expect(ledgerGaps(record, emptyLedger())).toEqual([]);
+  });
+
+  it("names an employee whose annual value changed, and one added after closing", () => {
+    const [first] = record.agents;
+    const edited = editCell(editCell(ledger, { ...at, code: first.code }, 7), { ...at, code: "9999zz" }, 5);
+    expect(ledgerGaps(record, edited)).toMatchObject([
+      { code: first.code, closed: first.total, annual: 7 },
+      { code: "9999zz", closed: 0, annual: 5 },
+    ]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { findAirport } from "../../data/airports";
 import { reconcile } from "../../lib/agencyReport";
 import { excelDate } from "../../lib/officialWorkbook";
-import { codeKey } from "../../lib/parsers";
+import { codeKey, reportsOverlap, sameAgent } from "../../lib/parsers";
 import { MONTH_KEYS, money, pad2, round2 } from "../../lib/format";
 import { reportRange } from "../annual/reportRange";
 
@@ -150,6 +150,39 @@ export function buildWeek({ agency, reports, txnsOf, week, names = {} }) {
     ...tickets,
     warnings,
     match: reconcile({ ...agency, from, to, txns }, own),
+  };
+}
+
+/**
+ * هل تُسلَّم ورقة الأسبوع؟ بقواعد «إقفال الشهر» نفسها:
+ * blockers: موظف يخالف الشامل، أو ملفان يكرّران أيامه، فلا تنزيل. warnings: تحتاج إقرارًا.
+ */
+export function reviewWeek({ report, reports, managerSign = "" }) {
+  const { match, from, to } = report;
+  const blockers = match.agents
+    .filter((a) => a.status === "different")
+    .map((a) =>
+      a.diff
+        ? `${a.agentId}: لا يطابق الشامل بفرق ${money(a.diff)}. التفصيل في بطاقة المطابقة أدناه.`
+        : `${a.agentId}: مجموعه يطابق الشامل، لكن عملياته مختلفة. التفصيل في بطاقة المطابقة أدناه.`,
+    );
+  const inWeek = reports.map((r) => ({ ...r, days: r.days.filter((d) => d.key >= from && d.key <= to) }));
+  inWeek.forEach((a, i) =>
+    inWeek.slice(i + 1).forEach((b) => {
+      if (sameAgent(a, b) && reportsOverlap(a, b)) {
+        blockers.push(`${a.agentId}: الملفان ${a.file} و${b.file} يغطيان أيامًا مشتركة، فمبيعاتها محسوبة مرتين. أبقِ واحدًا منهما.`);
+      }
+    }),
+  );
+  const missing = match.agents.filter(
+    (a) => a.status === "missing" && a.agency && codeKey(a.agentId) !== codeKey(managerSign),
+  );
+  return {
+    blockers,
+    warnings: [
+      ...match.warnings,
+      ...missing.map((a) => `الساين ${a.agentId} له ${money(a.agency)} في الشامل، ولا يوجد تقرير له بين الملفات.`),
+    ],
   };
 }
 

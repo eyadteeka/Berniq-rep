@@ -21,6 +21,7 @@
 .b-week__table .is-slate > * { background: #8497b0; }
 .b-week__table .is-grey > * { background: #e7e6e6; }
 .b-week__table .is-sky { background: #bdd7ee; }
+.b-week__table td.is-sky { padding-inline: 0; font-size: 12.5px; white-space: nowrap; }
 .b-week__table .is-blue { background: #9bc2e6; }
 .b-week__table .is-green { background: #a9d08e; }
 .b-week__table .is-ltr { direction: ltr; }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconTrash } from "../../components/ui/Icons";
 import { MONTHS_AR, money, percent } from "../../lib/format";
 import { parseAmount } from "./ledger";
@@ -42,8 +42,23 @@ function EditableCell({ value, label, title, className = "", parse, onSave, ...r
 }
 
 export default function AnnualTable({ table, waiting, onEdit, onRename, onRemove }) {
+  const boxRef = useRef(null);
+  const lastMonth = table.rows.reduce((last, r) => Math.max(last, r.months.findLastIndex((v) => v !== null)), -1);
+
+  // السنة أعرض من الشاشة: نفتح على آخر شهر فيه مبيعات، ومعه الإجمالي إن اتسعت له الشاشة.
+  useEffect(() => {
+    const box = boxRef.current;
+    const heads = box.querySelectorAll("thead th");
+    const month = heads[lastMonth + 2].getBoundingClientRect();
+    const end = heads[heads.length - 1].getBoundingClientRect();
+    // عمود الاسم مثبّت فوق الجدول، فيُطرح عرضه مما يتسع للأشهر.
+    const fits = month.right - end.left <= box.clientWidth - heads[0].offsetWidth;
+    const hidden = box.getBoundingClientRect().left - (fits ? end : month).left;
+    if (hidden > 0) box.scrollLeft -= hidden;
+  }, [lastMonth]);
+
   return (
-    <div className="b-ledger" tabIndex={0} role="region" aria-label="جدول المبيعات السنوي">
+    <div ref={boxRef} className="b-ledger" tabIndex={0} role="region" aria-label="جدول المبيعات السنوي">
       <table>
         <thead>
           <tr>

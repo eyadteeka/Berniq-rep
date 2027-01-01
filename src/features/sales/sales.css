@@ -10,3 +10,14 @@
 
 .b-sales__match { margin-top: var(--sp-4); }
 .b-sales__sign { margin-top: var(--sp-2); }
+
+.b-sales__consent {
+  display: flex; align-items: center; gap: var(--sp-3);
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  font-weight: 700;
+  cursor: pointer;
+}
+.b-sales__consent input { width: 18px; height: 18px; flex: none; accent-color: var(--magenta-600); }
