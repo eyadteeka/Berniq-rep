@@ -5,7 +5,7 @@ import { IconBack, IconOffline } from "../ui/Icons";
 import { TOOLS } from "../../data/tools";
 import "./TopRail.css";
 
-export default function TopRail({ view, onNavigate, offline }) {
+export default function TopRail({ view, branch, onNavigate, offline }) {
   const atHome = view === "home";
 
   return (
@@ -23,6 +23,8 @@ export default function TopRail({ view, onNavigate, offline }) {
               key={tool.id}
               className={`b-rail__tab ${view === tool.id ? "is-active" : ""}`}
               onClick={() => onNavigate(tool.id)}
+              disabled={!branch}
+              title={branch ? undefined : "اختر المكتب أولًا"}
               aria-current={view === tool.id ? "page" : undefined}
             >
               <span className="b-rail__code">{tool.code}</span>
@@ -39,9 +41,10 @@ export default function TopRail({ view, onNavigate, offline }) {
               غير متصل
             </span>
           )}
+          {!atHome && branch && <span className="b-rail__branch">{branch.name}</span>}
           {!atHome && (
             <Button variant="onDark" size="sm" icon={IconBack} onClick={() => onNavigate("home")}>
-              الرئيسية
+              <span className="b-rail__homeLabel">الرئيسية</span>
             </Button>
           )}
         </div>

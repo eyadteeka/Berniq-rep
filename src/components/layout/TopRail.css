@@ -38,7 +38,8 @@
   border-radius: var(--r-md);
   transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
-.b-rail__tab:hover { color: #fff; background: rgba(255,255,255,.08); }
+.b-rail__tab:disabled { opacity: .45; cursor: not-allowed; }
+.b-rail__tab:hover:not(:disabled) { color: #fff; background: rgba(255,255,255,.08); }
 .b-rail__tab.is-active { color: #fff; }
 
 /* المؤشّر النشط: خط ماجنتا بحافة مائلة — صدى لزاوية الذيل */
@@ -71,6 +72,8 @@
   padding: 5px 10px; border-radius: var(--r-pill);
 }
 
+.b-rail__branch { font-size: var(--fs-sm); font-weight: 700; color: var(--magenta-300); white-space: nowrap; }
+
 @media (max-width: 900px) {
   .b-rail__inner { flex-wrap: wrap; gap: var(--sp-3); }
   .b-rail__nav { order: 3; width: 100%; margin: 0; overflow-x: auto; }
@@ -86,4 +89,6 @@
   .b-rail__tabName { font-size: 12px; }
   .b-rail__tabName.is-full { display: none; }
   .b-rail__tabName.is-short { display: inline; }
+  /* اسم المكتب وزر الرجوع مع الشعار في سطر واحد: يبقى السهم ويُقرأ اسمه لقارئ الشاشة */
+  .b-rail__homeLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }

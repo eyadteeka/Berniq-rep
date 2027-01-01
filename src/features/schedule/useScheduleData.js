@@ -28,13 +28,21 @@ export function useEmployees() {
 const DEFAULT_OFFICES = [
   { id: "sales", name: "مكتب مبيعات مطار مصراتة" },
   { id: "airport", name: "مكتب مطار مصراتة" },
+  { id: "main", name: "مكتب مبيعات مصراتة الرئيسي" },
 ];
 const isDefault = (id) => DEFAULT_OFFICES.some((o) => o.id === id);
 
-/** القوائم المحفوظة قديمًا فيها المكاتب المضافة فقط، فتُكمَّل بالمكاتب الأساسية. */
-export function parseOffices(raw) {
+/**
+ * القوائم المحفوظة قديمًا فيها المكاتب المضافة فقط، فتُكمَّل بالمكاتب الأساسية.
+ * لكل مكتب أسماؤه وحده. ومفاتيح ما قبل الفصل (بلا بادئة) قد تكون لأي منهما، فتُعرض كلها.
+ */
+export function parseOffices(raw, key = "") {
   const saved = parseNameList(raw);
-  return [...DEFAULT_OFFICES.filter((d) => !saved.some((o) => o.id === d.id)), ...saved];
+  const defaults = DEFAULT_OFFICES.filter((d) => {
+    if (key.startsWith("main:")) return d.id === "main";
+    return d.id !== "main" || !key.startsWith("airport:");
+  });
+  return [...defaults.filter((d) => !saved.some((o) => o.id === d.id || o.name === d.name)), ...saved];
 }
 
 /** المكتب الأساسي المحذوف يبقى معلَّمًا، وإلا عاد مع أول قراءة. */

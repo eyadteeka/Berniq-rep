@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { Card, CardActions, CardHead } from "../../components/ui/Card";
 import Alert from "../../components/ui/Alert";
 import Button from "../../components/ui/Button";
 import { IconDownload, IconUpload } from "../../components/ui/Icons";
 import { downloadBlob } from "../../lib/download";
 import { formatDate } from "../../lib/format";
-import { useStoredSnapshot } from "../../lib/storage";
+import { StoreScope, useStoredSnapshot } from "../../lib/storage";
 import { backupStatus, createBackup, lastBackupAt, readBackupFile, restoreBackup } from "./backup";
 import "./BackupCard.css";
 
@@ -22,18 +22,22 @@ const STATUS = {
   }),
 };
 
-/** نسخة واحدة لكل بيانات التطبيق، تظهر أسفل كل أداة. */
-export default function BackupCard({ onRestored }) {
+/** نسخة واحدة لكل بيانات المكتب المختار، تظهر أسفل كل أداة. */
+export default function BackupCard({ branch, onRestored }) {
+  const scope = useContext(StoreScope);
   const inputRef = useRef(null);
   const [message, setMessage] = useState(null);
-  const status = useStoredSnapshot(() => backupStatus());
-  const last = useStoredSnapshot(lastBackupAt);
+  const status = useStoredSnapshot(() => backupStatus(scope));
+  const last = useStoredSnapshot(() => lastBackupAt(scope));
   const note = STATUS[status](last && dateOnly(last));
 
   const download = () => {
     const now = new Date();
     const day = formatDate(now).split("/").reverse().join("-");
-    downloadBlob(`نسخة_احتياطية_برنيق_${day}.json`, new Blob([createBackup(now.toISOString())], { type: "application/json" }));
+    downloadBlob(
+      `نسخة_احتياطية_${branch.name.replaceAll(" ", "_")}_${day}.json`,
+      new Blob([createBackup(scope, branch.id, now.toISOString())], { type: "application/json" }),
+    );
     setMessage(null);
   };
 
@@ -42,14 +46,19 @@ export default function BackupCard({ onRestored }) {
     e.target.value = "";
     if (!file) return;
     try {
-      const backup = readBackupFile(await file.text());
+      const backup = readBackupFile(await file.text(), scope);
+      if (backup.office && backup.office !== branch.id) {
+        throw new Error(`هذه نسخة المكتب الآخر، وأنت تعمل في ${branch.name}. بدّل المكتب من الشاشة الرئيسية ثم استرجعها.`);
+      }
       const ask = [
         backup.savedAt ? `نسخة ${dateOnly(backup.savedAt)}.` : "نسخة من إصدار سابق.",
         ...backup.content,
-        "ستحلّ محل البيانات نفسها المحفوظة الآن في هذا المتصفح، وتُزال الملفات المرفوعة من الصفحات. متابعة؟",
+        !backup.office && "الملف لا يذكر المكتب الذي يخصّه.",
+        `ستُحفظ في ${branch.name}.`,
+        "ستحلّ محل البيانات نفسها المحفوظة الآن لهذا المكتب، وتُزال الملفات المرفوعة من الصفحات. متابعة؟",
       ];
-      if (status !== "empty" && !window.confirm(ask.join("\n"))) return;
-      if (!restoreBackup(backup)) {
+      if ((status !== "empty" || !backup.office) && !window.confirm(ask.filter(Boolean).join("\n"))) return;
+      if (!restoreBackup(backup, scope)) {
         setMessage({ tone: "error", text: "لم تُسترجع النسخة: مساحة المتصفح ممتلئة أو محظورة. بياناتك السابقة كما هي." });
         return;
       }
@@ -64,8 +73,8 @@ export default function BackupCard({ onRestored }) {
     <aside className="b-backup no-print" aria-label="النسخة الاحتياطية">
       <Card>
         <CardHead
-          title="النسخة الاحتياطية"
-          hint="ملف واحد فيه كل بيانات التطبيق: الأشهر المقفلة، والسجل السنوي وتقاريره، وأرقام الشامل، والموظفون والمكاتب والمشرف وآخر جدول دوام."
+          title={`النسخة الاحتياطية · ${branch.name}`}
+          hint="ملف واحد فيه كل بيانات هذا المكتب وحده: الأشهر المقفلة، والسجل السنوي وتقاريره، وأرقام الشامل، والموظفون والمكاتب والمشرف وآخر جدول دوام."
         />
         {note && (
           <Alert tone={note.tone} title={note.title}>

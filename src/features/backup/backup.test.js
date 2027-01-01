@@ -83,6 +83,23 @@ describe("full backup", () => {
   });
 });
 
+describe("offices", () => {
+  it("backs up and restores one office without touching the other", () => {
+    fill();
+    expect(backupStatus("main:")).toBe("empty");
+    writeStored("main:manager_sign", "7777XX");
+    const backup = readBackupFile(createBackup("main:", "main"), "main:");
+    expect(backup.office).toBe("main");
+    expect(backup.values.manager_sign).toBe("7777XX");
+    expect(backup.values.month_archive).toEqual({});
+    writeStored("main:manager_sign", "");
+    restoreBackup(backup, "main:");
+    expect(readStored("main:manager_sign", parserOf("manager_sign"))).toBe("7777XX");
+    expect(stored("manager_sign")).toBe("9999ZZ");
+    expect(backupStatus()).toBe("due");
+  });
+});
+
 describe("old backup files", () => {
   it("merges an old archive file and keeps the newer closing", () => {
     writeStored("month_archive", august);
@@ -109,10 +126,10 @@ describe("reminder", () => {
   it("asks at first, stays quiet for a week after a change, then asks again", () => {
     fill();
     expect(backupStatus()).toBe("due");
-    createBackup("2026-12-01T00:00:00.000Z");
-    expect(backupStatus(Date.parse("2026-12-30"))).toBe("saved");
+    createBackup("", "", "2026-12-01T00:00:00.000Z");
+    expect(backupStatus("", Date.parse("2026-12-30"))).toBe("saved");
     writeStored("manager_sign", "8888YY");
-    expect(backupStatus(Date.parse("2026-12-03"))).toBe("changed");
-    expect(backupStatus(Date.parse("2026-12-09"))).toBe("due");
+    expect(backupStatus("", Date.parse("2026-12-03"))).toBe("changed");
+    expect(backupStatus("", Date.parse("2026-12-09"))).toBe("due");
   });
 });

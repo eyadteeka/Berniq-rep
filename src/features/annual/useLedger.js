@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { parseJson, readStored, updateStored, useStored } from "../../lib/storage";
+import { useContext, useState } from "react";
+import { parseJson, readStored, StoreScope, useStored } from "../../lib/storage";
 import { codeKey, reportKey } from "../../lib/parsers";
 import { addAgency, agencyGap, parseAgencyStore } from "./agencyStore";
 import { addToStore, parseReportStore, removeFromStore } from "./reportStore";
@@ -13,20 +13,19 @@ const NOT_SAVED = "المتصفح رفض التخزين، فستضيع الأر�
 
 /** السجل السنوي المحفوظ في المتصفح. update تأخذ دالة وتعيد false إن تعذّر الحفظ. */
 export function useLedger() {
-  const [ledger] = useStored(KEY, parseLedger);
-  return { ledger, update: (fn) => updateStored(KEY, parseLedger, fn) };
+  const [ledger, , update] = useStored(KEY, parseLedger);
+  return { ledger, update };
 }
 
 /** تقارير Videcom المحفوظة في المتصفح. */
 export function useReportStore() {
-  const [reports] = useStored(REPORTS_KEY, parseReportStore);
-  return { reports, update: (fn) => updateStored(REPORTS_KEY, parseReportStore, fn) };
+  const [reports, , update] = useStored(REPORTS_KEY, parseReportStore);
+  return { reports, update };
 }
 
 /** أرقام التقرير الشامل المحفوظة. add تعيد رسالة إن لم يُحفظ، أو null. */
 export function useAgencyStore() {
-  const [agency] = useStored(AGENCY_KEY, parseAgencyStore);
-  const update = (fn) => updateStored(AGENCY_KEY, parseAgencyStore, fn);
+  const [agency, , update] = useStored(AGENCY_KEY, parseAgencyStore);
   const add = (report) => {
     if (report.warnings.length) return "لم تُحفظ أرقام الشامل، لأن فيه ما يحتاج مراجعة.";
     return update((current) => addAgency(current, report)) ? null : "لم تُحفظ أرقام الشامل: مساحة المتصفح ممتلئة أو محظورة.";
@@ -67,6 +66,7 @@ function mergeResults(a, b) {
 export function useLedgerSync() {
   const { ledger, update } = useLedger();
   const store = useReportStore();
+  const scope = useContext(StoreScope);
   const [result, setResult] = useState(null);
 
   // held: تقارير خالفت الشامل فلم تُحفظ. base: نتيجة الرفعة نفسها قبل حفظ المعلّق منها، فيشملهما تراجع واحد.
@@ -98,7 +98,7 @@ export function useLedgerSync() {
     /** التقرير الذي يخالف الشامل المحفوظ لا يُكتب في السجل حتى يوافق المستخدم. */
     addReports: (reports) => {
       // يُقرأ الآن لا من آخر عرض: الشامل قد يكون وصل في الرفعة نفسها.
-      const agency = readStored(AGENCY_KEY, parseAgencyStore);
+      const agency = readStored(scope + AGENCY_KEY, parseAgencyStore);
       const checked = reports.map((report) => ({ report, gap: agencyGap(agency, report) }));
       const held = checked.filter(({ gap }) => gap?.diff);
       save(checked.filter(({ gap }) => !gap?.diff).map(({ report }) => report), { held });

@@ -1,9 +1,16 @@
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 
 /**
  * قيم محفوظة في المتصفح ومشتركة بين الصفحات المفتوحة.
- * كل مفتاح له دالة parse تحوّل النص المخزَّن (أو null) إلى قيمة صالحة دائمًا.
+ * كل مفتاح له دالة parse تحوّل النص المخزَّن (أو null) إلى قيمة صالحة دائمًا، ويصلها المفتاح ببادئته.
  */
+
+/**
+ * بادئة مفاتيح المكتب الذي تعمل فيه الصفحة، مثل "main:". والفارغة هي مفاتيح ما قبل فصل المكتبين.
+ * تأتي من موضع الصفحة لا من المكتب المختار الآن، فما بدأ رفعه في مكتب يُحفظ فيه ولو بُدّل المكتب قبل انتهائه.
+ */
+export const StoreScope = createContext("");
+
 const cache = new Map();
 const listeners = new Set();
 const notify = () => listeners.forEach((fn) => fn());
@@ -17,7 +24,7 @@ function readRaw(key) {
 }
 
 export function readStored(key, parse) {
-  if (!cache.has(key)) cache.set(key, parse(readRaw(key)));
+  if (!cache.has(key)) cache.set(key, parse(readRaw(key), key));
   return cache.get(key);
 }
 
@@ -49,16 +56,24 @@ function subscribe(fn) {
   };
 }
 
-export function useStored(key, parse) {
+/** [القيمة، حفظ، تعديل]. التعديل على آخر قيمة محفوظة، للعمليات التي تنتظر قراءة ملفات قبل الحفظ. */
+export function useStored(name, parse) {
+  const key = useContext(StoreScope) + name;
   const value = useSyncExternalStore(subscribe, () => readStored(key, parse));
-  return [value, (next) => writeStored(key, next)];
+  return [value, (next) => writeStored(key, next), (fn) => writeStored(key, fn(readStored(key, parse)))];
+}
+
+/** أسماء كل المفاتيح المحفوظة. */
+export function storedKeys() {
+  try {
+    return Object.keys(localStorage);
+  } catch {
+    return [];
+  }
 }
 
 /** قيمة محسوبة من عدة مفاتيح، تُعاد مع كل تغيير في المحفوظ. compute تعيد نصًا أو رقمًا. */
 export const useStoredSnapshot = (compute) => useSyncExternalStore(subscribe, compute);
-
-/** تعديل على آخر قيمة محفوظة، للعمليات التي تنتظر قراءة ملفات قبل الحفظ. */
-export const updateStored = (key, parse, fn) => writeStored(key, fn(readStored(key, parse)));
 
 /** JSON.parse لا يرمي خطأ: المحتوى التالف يُعامل كأنه غير موجود. */
 export function parseJson(raw) {
