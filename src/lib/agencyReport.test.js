@@ -49,6 +49,43 @@ describe("readAgencyReport", () => {
     ]);
   });
 
+  it("reads a ticket whose date or number is printed on its data row", () => {
+    const row = (rloc, between, net) =>
+      `TEST/PASSENGERMR ${rloc} MRA-TUN () ${between}NB0121 05/12/2026 XSBG ${net} 0 0 0 0 ${net} 0 1111AA`;
+    const lines = agencyLines([{ rloc: "AA1BB2", net: "100", agent: "1111AA" }], "160");
+    lines.splice(
+      lines.findIndex((l) => l.startsWith("TOTALS")),
+      0,
+      row("CC3DD4", "215 02/12/2026 ", "20"),
+      "2300000002/1 11:00:00",
+      "215 03/12/2026",
+      row("EE5FF6", "2300000003/1 12:00:00 ", "30"),
+      row("GG7HH8", "215 2300000004/1 04/12/2026 13:00:00 ", "10"),
+    );
+    const r = readAgencyReport(lines);
+    expect(r.warnings).toEqual([]);
+    expect(r.txns.map((t) => [t.rloc, t.key, t.ticket, t.amount])).toEqual([
+      ["AA1BB2", 20261201, "2300000001", 100],
+      ["CC3DD4", 20261202, "2300000002", 20],
+      ["EE5FF6", 20261203, "2300000003", 30],
+      ["GG7HH8", 20261204, "2300000004", 10],
+    ]);
+  });
+
+  it("does not give a ticket the date of the one before it", () => {
+    const lines = agencyLines(
+      [
+        { rloc: "AA1BB2", net: "100", agent: "1111AA" },
+        { rloc: "CC3DD4", net: "20", agent: "1111AA", date: "02/12/2026" },
+      ],
+      "120",
+    ).filter((l) => l !== "215 02/12/2026");
+    const r = readAgencyReport(lines);
+    expect(r.skipped).toBe(1);
+    expect(r.txns).toHaveLength(1);
+    expect(r.warnings).toHaveLength(2);
+  });
+
   it("refuses a copy whose last columns are cut off", () => {
     const lines = agencyLines([{ rloc: "AA1BB2", net: "10", agent: "" }], "10").map((l) =>
       l === COLUMNS ? "Flt# Flight Date Status Face-Value A6" : l,
