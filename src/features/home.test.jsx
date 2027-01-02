@@ -56,8 +56,8 @@ describe("المكتبان", () => {
     await start();
     await go("schedule");
     expect(page().querySelector(".b-split")).toBeTruthy();
-    expect(container.querySelector(".is-chosen, .is-faded, .b-pass")).toBeNull();
-    expect(container.querySelector(".b-rail__tab").disabled).toBe(true);
+    expect(container.querySelector(".is-chosen, .is-faded, .b-tool")).toBeNull();
+    expect(container.querySelector(".b-nav__tool").disabled).toBe(true);
   });
 
   it("يبرز المختار ويبهت الآخر، ويعكسهما عند التبديل", async () => {
@@ -91,7 +91,7 @@ describe("المكتبان", () => {
     const old = [{ id: 1, name: "اسم قديم" }];
     await start({ schedule_employees: old });
     choose("airport");
-    expect(container.querySelector(".b-pass")).toBeNull();
+    expect(container.querySelector(".b-tool")).toBeNull();
     click("المكتب الرئيسي", container.querySelector(".b-oldData"));
     await go("schedule");
     click("إدارة الموظفين", page());

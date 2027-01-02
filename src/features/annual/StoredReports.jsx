@@ -38,7 +38,7 @@ export default function StoredReports({ reports, year, nameOf, onRemove }) {
           remove: (
             <button
               type="button"
-              className="b-ledger__remove"
+              className="b-iconBtn"
               onClick={() => onRemove(r)}
               aria-label={`حذف التقرير ${r.file}`}
             >

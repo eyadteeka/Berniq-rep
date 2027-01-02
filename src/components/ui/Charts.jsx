@@ -137,7 +137,7 @@ export function ShareDonut({ title, items, center }) {
   const slices = kept.map((x) => ({ ...x, color: `var(--slice-${order.indexOf(x.id) + 1})` }));
   if (rest.length) {
     const value = rest.reduce((s, x) => s + x.value, 0);
-    slices.push({ id: "rest", name: `بقية الموظفين (${rest.length})`, value, color: "var(--silver-500)" });
+    slices.push({ id: "rest", name: `بقية الموظفين (${rest.length})`, value, color: "var(--slice-rest)" });
   }
 
   const sum = slices.reduce((s, x) => s + x.value, 0);

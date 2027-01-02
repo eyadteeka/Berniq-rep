@@ -92,7 +92,7 @@ export default function UnitRow({ unit, index, canRemove, onChange, onRemove, em
 
   return (
     <div className="b-unit">
-      <span className="b-unit__seat">{String(index + 1).padStart(2, "0")}</span>
+      <span className="b-unit__seat">{index + 1}</span>
 
       <Field label="الموظف أو الوحدة المتناوبة">
         {(id) => (
@@ -117,7 +117,9 @@ export default function UnitRow({ unit, index, canRemove, onChange, onRemove, em
                   type="button"
                   title="فتح قائمة الموظفين"
                 >
-                  <span className="b-unit__arrow">▼</span>
+                  <svg className="b-unit__arrow" viewBox="0 0 12 8" aria-hidden="true">
+                    <path d="M1 1.5 6 6.5l5-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </button>
               )}
             </div>
@@ -163,7 +165,7 @@ export default function UnitRow({ unit, index, canRemove, onChange, onRemove, em
 
       <button
         type="button"
-        className="b-unit__remove"
+        className="b-iconBtn b-unit__remove"
         onClick={onRemove}
         disabled={!canRemove}
         aria-label={`حذف ${unit.label || `الوحدة ${index + 1}`}`}

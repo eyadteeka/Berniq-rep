@@ -182,7 +182,6 @@ export default function ClosePage() {
   return (
     <>
       <PageHeader
-        code={tool.code}
         title={tool.name}
         description="ارفع ملفات الشهر مرة واحدة: يفحصها التطبيق، ويعرض مبيعات كل يوم وكل موظف مقارنةً بالشهر السابق، ثم يجهّز ورقة التسليم والملف السنوي ويحفظ أرقام الشهر."
       />
@@ -303,7 +302,7 @@ export default function ClosePage() {
           </div>
 
           {!blocked && needsConsent && (
-            <label className="b-close__consent">
+            <label className="b-consent">
               <input
                 type="checkbox"
                 checked={accepted}

@@ -64,8 +64,10 @@ export default function FileDrop({
         onDrop={onDrop}
       >
         <IconUpload size={24} />
-        <span className="b-drop__label">{label}</span>
-        <span className="b-drop__cta">{multiple ? "اسحب الملفات هنا أو اضغط للاختيار" : "اسحب الملف هنا أو اضغط للاختيار"}</span>
+        <span className="b-drop__text">
+          <span className="b-drop__label">{label}</span>
+          <span className="b-drop__cta">{multiple ? "اسحب الملفات هنا أو اضغط للاختيار" : "اسحب الملف هنا أو اضغط للاختيار"}</span>
+        </span>
         <input
           id={inputId}
           className="visually-hidden"
@@ -98,7 +100,7 @@ export default function FileDrop({
                 {renderMeta && <span className="b-drop__meta">{renderMeta(entry, i)}</span>}
                 <button
                   type="button"
-                  className="b-drop__remove"
+                  className="b-iconBtn b-drop__remove"
                   disabled={disabled}
                   onClick={() => removeAt(i)}
                   aria-label={`إزالة ${file.name}`}

@@ -88,7 +88,6 @@ export default function WeeklyPage() {
   return (
     <>
       <PageHeader
-        code={tool.code}
         title={tool.name}
         description="ارفع تقارير الموظفين مع التقرير الشامل، واختر الأسبوع. يجوز أن تغطي الملفات الشهر كله، فيُؤخذ منها الأسبوع المختار فقط."
       />
@@ -178,7 +177,7 @@ function WeekReport({ data, ledger, store }) {
 
       <Card>
         <CardHead step="2" title="ورقة الأسبوع للتسليم" hint={ready ? "هذه هي الورقة كما ستُسلَّم: صفحة A4 واحدة." : "معاينة للاطلاع فقط. يظهر زر التنزيل بعد معالجة الملاحظات أعلاه."} />
-        <div className="b-sales__info">
+        <div className="b-sales__info is-weekly">
           <FieldRow>
             <Field label="الأسبوع">
               {(id) => (
@@ -228,7 +227,7 @@ function WeekReport({ data, ledger, store }) {
         )}
         <WeeklySheet ref={sheetRef} report={report} previous={previous} office={office} supervisor={supervisor} />
         {!blocked && warnings.length > 0 && (
-          <label className="b-sales__consent">
+          <label className="b-consent">
             <input
               type="checkbox"
               checked={accepted === noted}

@@ -60,7 +60,7 @@ export default function YearMatch({ year, months, nameOf, onRemove }) {
             remove: match && (
               <button
                 type="button"
-                className="b-ledger__remove"
+                className="b-iconBtn"
                 onClick={() => onRemove(ym, label)}
                 aria-label={`حذف أرقام الشامل لشهر ${label}`}
               >
