@@ -1,0 +1,74 @@
+/* ورقة مطبوعة: ألوان ومقاسات ثابتة. الرسم من اليسار إلى اليمين كما في نموذج المكتب. */
+.b-sales__charts { margin-top: var(--sp-4); }
+
+.b-salesCharts__box {
+  margin: 0 0 16px;
+  padding: 18px 24px 14px;
+  border: 1px solid #d9d9d9;
+}
+.b-salesCharts__box figcaption {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 700;
+  color: #404040;
+}
+
+.b-salesCharts__plot {
+  direction: ltr;
+  position: relative;
+  height: 270px;
+  margin: 34px 0 14px 84px;
+}
+.b-salesCharts__grid { position: absolute; left: 0; right: 0; border-top: 1px solid #e3e3e3; }
+.b-salesCharts__grid.is-zero { border-top-color: #8c8c8c; }
+.b-salesCharts__grid span {
+  position: absolute;
+  right: 100%;
+  top: -8px;
+  margin-right: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: #595959;
+}
+.b-salesCharts__column { position: absolute; top: 0; bottom: 0; width: 64px; margin-left: -32px; }
+.b-salesCharts__column i { position: absolute; left: 0; right: 0; }
+.b-salesCharts__column b {
+  position: absolute;
+  left: -40px;
+  right: -40px;
+  margin-top: -20px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 16px;
+  color: #262626;
+}
+
+.b-salesCharts__legend {
+  direction: ltr;
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: #404040;
+}
+.b-salesCharts__legend li { display: flex; align-items: center; gap: 6px; }
+.b-salesCharts__legend i { width: 11px; height: 11px; }
+
+.b-salesCharts__donut { direction: ltr; position: relative; margin: 30px auto 26px; }
+.b-salesCharts__donut p {
+  position: absolute;
+  width: 80px;
+  margin: -18px 0 0 -40px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+  color: #262626;
+}
+.b-salesCharts__donut p span { display: block; }
+
+.b-salesCharts__note { margin: 0 0 6px; text-align: center; font-size: 13px; font-weight: 700; }

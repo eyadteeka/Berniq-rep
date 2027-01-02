@@ -3,12 +3,17 @@ import { CardActions } from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import Alert from "../../components/ui/Alert";
 import { IconDownload } from "../../components/ui/Icons";
-import { exportElementToPdf } from "../../lib/exporters";
+import { exportSheetsToPdf } from "../../lib/exporters";
 
-/** زرّا تنزيل الورقة الرسمية. لا تُنزَّل ورقة ناقصة المكتب أو المشرف. */
+/**
+ * زرّا تنزيل الورقة الرسمية. لا تُنزَّل ورقة ناقصة المكتب أو المشرف.
+ * sheetRef: مرجع الورقة، أو قائمة مراجع يخرج كل منها في صفحة من ملف PDF.
+ */
 export default function SheetDownloads({ sheetRef, filename, info, toExcel, landscape }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+
+  const pages = () => [sheetRef].flat().map((r) => r.current);
 
   const missing = [
     !info.officeName && "اسم المكتب",
@@ -34,7 +39,7 @@ export default function SheetDownloads({ sheetRef, filename, info, toExcel, land
           icon={IconDownload}
           loading={busy}
           disabled={missing.length > 0}
-          onClick={() => run(() => exportElementToPdf(sheetRef.current, filename, { landscape }))}
+          onClick={() => run(() => exportSheetsToPdf(pages(), filename, { landscape }))}
         >
           تنزيل PDF
         </Button>

@@ -1,11 +1,12 @@
 import ExcelJS from "exceljs";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
-import { FIRST_ROW, buildOfficialWorkbook } from "./officialWorkbook";
+import { FIRST_ROW, buildOfficialWorkbook, officialWorkbookFile } from "./officialWorkbook";
 import { columnName, isXlsx, patchWorkbook } from "./xlsxPatch";
 import { rosterSheets } from "../features/schedule/rosterWorkbook";
 import { generateSchedule, makeUnit } from "../features/schedule/scheduleEngine";
 import { salesSheet, salesSheets } from "../features/sales/salesSheet";
+import { paymentNotes, paymentShares } from "../features/sales/paymentShares";
 import { annualWorkbookSheet } from "../features/annual/annualSheet";
 import { parseAnnualSheet } from "../features/annual/annualEngine";
 import { emptyLedger, partsFromTemplate, syncParts, templateYear, yearTable } from "../features/annual/ledger";
@@ -92,7 +93,8 @@ describe("sales workbook", () => {
       office: "المكتب",
       supervisor: "مشرف",
     });
-    const [daily, people] = (await reopen(await buildOfficialWorkbook(sheets).xlsx.writeBuffer())).worksheets;
+    const file = await officialWorkbookFile(sheets, PNG);
+    const [daily, charts, people] = (await reopen(file)).worksheets;
 
     expect(daily.getCell(FIRST_ROW, 1).value).toEqual(new Date(Date.UTC(2026, 7, 1)));
     expect(daily.getCell(FIRST_ROW, 2).value).toBe(1000.3);
@@ -100,6 +102,35 @@ describe("sales workbook", () => {
     expect(daily.getCell(FIRST_ROW + 30, 6).value).toBe(0);
     expect(daily.getCell(FIRST_ROW + 31, 6)).toMatchObject({ formula: "SUM(F6:F36)", result: 1050.3 });
     expect(people.getCell(FIRST_ROW + 2, 5)).toMatchObject({ formula: "SUM(E6:E7)", result: 1050.3 });
+
+    // صفحة الرسم البياني: رسمان مربوطان بصف المجموع، في صفحة A4 واحدة.
+    expect(charts.name).toBe("الرسم البياني");
+    expect(charts.pageSetup).toMatchObject({ paperSize: 9, fitToWidth: 1, fitToHeight: 1 });
+    const files = unzipSync(file);
+    const [columns, donut] = [1, 2].map((n) => strFromU8(files[`xl/charts/chart${n}.xml`]));
+    expect(columns).toContain("المبيعات الفعلية - أغسطس 2026");
+    ["B", "C", "D", "E"].forEach((col) => expect(columns).toContain(`'المبيعات الفعلية'!$${col}$37`));
+    expect(donut).toContain("<c:f>'المبيعات الفعلية'!$B$37:$E$37</c:f>");
+    expect(daily.getCell("B37").value).toMatchObject({ formula: "SUM(B6:B36)", result: 1000.3 });
+    Object.keys(files)
+      .filter((path) => /\.(xml|rels)$/.test(path))
+      .forEach((path) => {
+        const doc = new DOMParser().parseFromString(strFromU8(files[path]), "application/xml");
+        expect(doc.getElementsByTagName("parsererror"), path).toHaveLength(0);
+      });
+  });
+
+  it("gives each payment method its share, and never hides what cannot be shown", () => {
+    const totals = { cash: 750, check: 250, wps: 0, other: 0, total: 1000 };
+    const shares = paymentShares(totals);
+    expect(shares.items.map((x) => x.share)).toEqual([0.75, 0.25, 0, 0]);
+    expect(paymentNotes(shares)).toEqual([]);
+
+    const notes = (change) => paymentNotes(paymentShares({ ...totals, ...change })).join();
+    expect(notes({ total: 1100 })).toContain("100.00 لم تُعرف طريقة دفعه");
+    expect(notes({ total: 900 })).toContain("ترجيع بقيمة 100.00");
+    expect(notes({ check: -50, total: 700 })).toContain("سالب");
+    expect(notes({ cash: 0, check: 0, total: 0 })).toContain("بلا مبيعات");
   });
 });
 

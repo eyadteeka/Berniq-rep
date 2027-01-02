@@ -12,33 +12,35 @@ export function fitToPage(width, height, pageW, pageH) {
 const EXPORT_VIEWPORT = 1180;
 
 /**
- * يصوّر الورقة الرسمية ويحفظها PDF في صفحة A4 واحدة دائمًا (بالعرض عند landscape).
+ * يصوّر الورقة الرسمية ويحفظها PDF: كل عنصر في صفحة A4 واحدة دائمًا (بالعرض عند landscape).
  * العربية تُرسم عبر html2canvas بعد تحميل الخطوط — لا نستخدم jsPDF.text
  * لأنها لا تدعم Arabic shaping. هوامش الصفحة جزء من الورقة نفسها.
  */
-export async function exportElementToPdf(element, filename, { landscape = false } = {}) {
-  if (!element) throw new Error("لا يوجد محتوى للتصدير.");
+export async function exportSheetsToPdf(elements, filename, { landscape = false } = {}) {
+  if (!elements.length || elements.includes(null)) throw new Error("لا يوجد محتوى للتصدير.");
 
   const html2canvas = getHtml2Canvas();
   const JsPDF = getJsPdf();
   await ensurePdfFontsReady();
 
-  const canvas = await html2canvas(element, {
-    scale: 2.5,
-    backgroundColor: "#ffffff",
-    useCORS: true,
-    logging: false,
-    windowWidth: Math.max(window.innerWidth, EXPORT_VIEWPORT),
-    onclone: (_doc, clonedEl) => applyPdfFontStack(clonedEl),
-  });
-
   const pdf = new JsPDF(landscape ? "l" : "p", "mm", "a4");
-  const { x, y, w, h } = fitToPage(
-    canvas.width,
-    canvas.height,
-    pdf.internal.pageSize.getWidth(),
-    pdf.internal.pageSize.getHeight(),
-  );
-  pdf.addImage(canvas.toDataURL("image/png"), "PNG", x, y, w, h, undefined, "FAST");
+  for (const [i, element] of elements.entries()) {
+    const canvas = await html2canvas(element, {
+      scale: 2.5,
+      backgroundColor: "#ffffff",
+      useCORS: true,
+      logging: false,
+      windowWidth: Math.max(window.innerWidth, EXPORT_VIEWPORT),
+      onclone: (_doc, clonedEl) => applyPdfFontStack(clonedEl),
+    });
+    const { x, y, w, h } = fitToPage(
+      canvas.width,
+      canvas.height,
+      pdf.internal.pageSize.getWidth(),
+      pdf.internal.pageSize.getHeight(),
+    );
+    if (i > 0) pdf.addPage();
+    pdf.addImage(canvas.toDataURL("image/png"), "PNG", x, y, w, h, undefined, "FAST");
+  }
   pdf.save(`${filename}.pdf`);
 }

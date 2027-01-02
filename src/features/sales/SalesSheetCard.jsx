@@ -5,6 +5,7 @@ import OfficialSheet from "../../components/ui/OfficialSheet";
 import { useSheetInfo } from "../shared/useSheetInfo";
 import SheetInfoFields from "../shared/SheetInfoFields";
 import SheetDownloads from "../shared/SheetDownloads";
+import SalesCharts from "./SalesCharts";
 import { SALES_COLUMNS, exportSalesExcel, salesSheet } from "./salesSheet";
 import "./sales.css";
 
@@ -12,6 +13,7 @@ import "./sales.css";
 export default function SalesSheetCard({ report, agents, step }) {
   const info = useSheetInfo();
   const sheetRef = useRef(null);
+  const chartsRef = useRef(null);
   const sheet = salesSheet(report, agents);
 
   return (
@@ -19,7 +21,7 @@ export default function SalesSheetCard({ report, agents, step }) {
       <CardHead
         step={step}
         title="تقرير المبيعات للتسليم"
-        hint="هذه هي الورقة كما ستُسلَّم: صفحة A4 واحدة."
+        hint="هذا هو التقرير كما سيُسلَّم: صفحة الجدول، ثم صفحة الرسم البياني."
       />
       <div className="b-sales__info">
         <FieldRow>
@@ -35,8 +37,17 @@ export default function SalesSheetCard({ report, agents, step }) {
         rows={sheet.rows}
         footer={sheet.footer}
       />
+      <div className="b-sales__charts">
+        <SalesCharts
+          ref={chartsRef}
+          sheet={sheet}
+          totals={report.totals}
+          office={info.officeName}
+          supervisor={info.supervisor.trim()}
+        />
+      </div>
       <SheetDownloads
-        sheetRef={sheetRef}
+        sheetRef={[sheetRef, chartsRef]}
         filename={sheet.filename}
         info={info}
         toExcel={() =>
