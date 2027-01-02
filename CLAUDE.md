@@ -37,3 +37,32 @@
 - SheetJS للقراءة، وExcelJS لكتابة الملفات الجديدة. الملف السنوي يُعدَّل بـ `src/lib/xlsxPatch.js` لأن إعادة كتابته بأي مكتبة تفقده تنسيقه.
 - البناء ملف HTML واحد بصيغة IIFE، و`scripts-postbuild.mjs` ضروري ليعمل من القرص ومن GitHub Pages.
 - بيانات المستخدم في localStorage عبر `src/lib/storage.js`. كل مفتاح جديد يُضاف إلى `STORES` في `src/features/backup/backup.js` ليدخل النسخة الاحتياطية. تغيير شكلها أو أسماء مفاتيحها يُفقد المكتب بياناته المحفوظة، فحافظ على قراءة الشكل القديم.
+
+## Code: stack, structure, conventions
+
+- React 19 + Vite 8, plain JavaScript (`.jsx`), plain CSS, Vitest, oxlint. No TypeScript, router, state library, CSS framework or UI kit. Ask Eyad before adding a dependency.
+- `npm install`, then `npm run dev` / `npm test` / `npm run lint` / `npm run build`. Node 22.12+.
+- `src/components/ui/`: shared components. `src/components/layout/`: `TopRail`, `PageHeader`. `src/features/<tool>/`: pages with their engine and tests. `src/lib/`: parsing, storage, export. `src/data/tools.js`: the only source for tool names, codes, icons and order. `src/data/branches.js`: the two offices.
+- A component file has its own `.css` beside it; small related parts may share one file (`Field.jsx`, `Charts.jsx`). Classes are `b-block__element`; variants `b-btn--primary`; states `is-active`, `is-error`.
+- Keep calculations in pure engine files (`closeEngine.js`, `weeklyEngine.js`, …) with a `.test.js`, not in components.
+- Comments are in Arabic and explain why, not what.
+- Saved data goes through `useStored` inside `StoreScope`, so each office keeps its own data. Never call `localStorage` from a component.
+
+## Visual design
+
+Visual design follows the `berniq-design` skill when it is available. The current look (components, fonts, colours) is not a reference to preserve.
+
+## RTL and numbers
+
+- The page is `dir="rtl"`. In new CSS use logical properties (`margin-inline-start`, `inset-inline-end`, `text-align: start`), not left and right.
+- Money uses `money()` from `src/lib/format.js` inside `.num`: Latin digits, two decimals, minus sign before the number. Dates, times and codes inside Arabic text go in `LtrText` or `<bdi>`.
+- Month names are `MONTHS_AR` (يناير، فبراير…).
+
+## Staff workflows
+
+- **Month close and weekly report:** upload, check, review notes, then the sheet. A blocker is an `error` alert and hides the download. A warning needs a tick: «راجعت الملاحظات أعلاه وأريد المتابعة بهذه الأرقام.» Never weaken this order to save a click.
+- **Roster:** sheet details, employees, «توليد الجدول», then the preview. Friday morning stays red.
+- **Official sheets** (`OfficialSheet`, `WeeklySheet`) copy the office's paper form: Arial, black borders, fixed colours, one A4 page. App design changes do not apply inside them. Any change must match in the preview, PDF and Excel (`officialWorkbook.js`, `weeklySheet.js`).
+- Say which office is active. Confirm every delete and name what will be lost.
+- Copy is short, plain Arabic that names the next action: «فحص الملفات», «أكمل اسم المشرف قبل التنزيل». Errors say what happened and what to do.
+- Check new screens at phone width (about 390px) as well as desktop.
