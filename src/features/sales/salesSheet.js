@@ -7,6 +7,7 @@ import {
   exportOfficialExcel,
 } from "../../lib/officialWorkbook";
 import { money, round2 } from "../../lib/format";
+import { paymentShares, paymentNotes } from "./paymentShares";
 import { PAYMENT_COLUMNS, coveredMonths } from "../../lib/parsers";
 
 export const SALES_COLUMNS = [
@@ -14,6 +15,9 @@ export const SALES_COLUMNS = [
   ...PAYMENT_COLUMNS.map((c) => ({ id: c.id, header: c.label, width: "16%", ltr: true })),
   { id: "total", header: "المجموع", width: "19%", ltr: true },
 ];
+
+const SALES = "المبيعات الفعلية";
+export const SHARES_TITLE = "توضيح بالنسب المئوية";
 
 const asText = (row) =>
   Object.fromEntries(
@@ -27,6 +31,7 @@ export function salesSheet(report, agents) {
   return {
     period,
     title: `تقرير المبيعات الفعلية لشهر ${period}`,
+    chartTitle: `المبيعات الفعلية - ${period}`,
     filename: `تقرير_المبيعات_${period.replace(/\s+/g, "_")}`,
     rows: report.rows.map((r) => ({ id: r.key, ...asText(r) })),
     footer: asText({ date: "المجموع", ...report.totals }),
@@ -35,7 +40,7 @@ export function salesSheet(report, agents) {
 
 const sumOf = (list, pick) => round2(list.reduce((s, x) => s + pick(x), 0));
 
-/** ورقتان: المبيعات اليومية كما في PDF، ثم نصيب كل موظف. المجاميع معادلات حيّة. */
+/** ثلاث أوراق: المبيعات اليومية ثم الرسم البياني كما في PDF، ثم نصيب كل موظف. المجاميع معادلات حيّة. */
 export function salesSheets({ report, agents, sheet, office, supervisor }) {
   const common = { office, supervisor };
   const total = (col, count, result) => ({
@@ -55,10 +60,22 @@ export function salesSheets({ report, agents, sheet, office, supervisor }) {
   const grand = sumOf(people, (p) => p.total);
   const end = FIRST_ROW + people.length;
 
+  const shares = paymentShares(report.totals);
+  const methods = shares.items.map((x, i) => {
+    const col = `'${SALES}'!$${"BCDE"[i]}$`;
+    return {
+      name: x.label,
+      value: x.value,
+      color: x.color,
+      nameRef: `${col}${FIRST_ROW - 1}`,
+      valueRef: `${col}${FIRST_ROW + report.rows.length}`,
+    };
+  });
+
   return [
     {
       ...common,
-      name: "المبيعات الفعلية",
+      name: SALES,
       title: sheet.title,
       columns: SALES_COLUMNS.map((c, i) => ({
         header: c.header,
@@ -70,6 +87,17 @@ export function salesSheets({ report, agents, sheet, office, supervisor }) {
         "المجموع",
         ...ids.map((id, i) => total("BCDEF"[i], report.rows.length, round2(report.totals[id]))),
       ],
+    },
+    {
+      ...common,
+      name: "الرسم البياني",
+      title: sheet.title,
+      columns: SALES_COLUMNS.map((_, i) => ({ width: i === 0 ? 17 : 16 })),
+      charts: [
+        { type: "columns", title: sheet.chartTitle, items: methods },
+        shares.drawable && { type: "donut", title: SHARES_TITLE, items: methods },
+      ].filter(Boolean),
+      notes: paymentNotes(shares),
     },
     {
       ...common,

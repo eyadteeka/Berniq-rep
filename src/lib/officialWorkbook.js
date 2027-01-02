@@ -1,6 +1,7 @@
 import logoUrl from "../assets/sheet-logo.png";
 import { downloadBlob, XLSX_TYPE } from "./download";
 import { getExcelJs } from "./vendors";
+import { addCharts } from "./xlsxCharts";
 import { columnName } from "./xlsxPatch";
 
 /**
@@ -47,15 +48,21 @@ function logoColumn(widths) {
  *   footer: [قيمة] اختياري,
  *   wide: صفحة بالعرض من اليسار إلى اليمين مع تظليل الرأس والمجموع، كالملف السنوي
  * }
+ * ورقة الرسوم بلا جدول: charts بدل rows (شكل الرسم في xlsxCharts.js)، وnotes أسطر تحتها، ولا عناوين أعمدة.
  * الخلية { formula, result } معادلة مع قيمتها المحسوبة. رقم أول صف بيانات: FIRST_ROW.
  */
 export const FIRST_ROW = HEADER_ROW + 1;
 
+/** صفوف كل رسم والفاصل بعده، ليملأ رسمان صفحة A4 واحدة. */
+const CHART_ROWS = 16;
+
+const chartRow = (index) => HEADER_ROW + index * (CHART_ROWS + 1);
+
 function addSheet(wb, sheet, logo) {
-  const { columns, rows, footer } = sheet;
+  const { columns, rows = [], footer, charts, notes = [] } = sheet;
   const last = columns.length;
   const ws = wb.addWorksheet(sheet.name, {
-    views: [{ rightToLeft: !sheet.wide, showGridLines: false, state: "frozen", ySplit: HEADER_ROW }],
+    views: [{ rightToLeft: !sheet.wide, showGridLines: false, ...(charts ? {} : { state: "frozen", ySplit: HEADER_ROW }) }],
     pageSetup: {
       paperSize: 9,
       orientation: sheet.wide ? "landscape" : "portrait",
@@ -108,13 +115,21 @@ function addSheet(wb, sheet, logo) {
     if (column.format && !header) cell.numFmt = column.format;
   };
 
-  columns.forEach((c, i) => put(HEADER_ROW, i, c.header, { header: true }));
+  if (!charts) columns.forEach((c, i) => put(HEADER_ROW, i, c.header, { header: true }));
   rows.forEach((row, r) => row.forEach((value, c) => put(FIRST_ROW + r, c, value)));
-  let end = HEADER_ROW + rows.length;
+  let end = charts ? chartRow(charts.length) - 1 : HEADER_ROW + rows.length;
   if (footer) {
     end += 1;
     footer.forEach((value, c) => put(end, c, value, { total: true }));
   }
+  notes.forEach((text) => {
+    end += 1;
+    ws.mergeCells(end, 1, end, last);
+    const cell = ws.getCell(end, 1);
+    cell.value = text;
+    cell.font = { name: FONT, size: 11, bold: true };
+    cell.alignment = { ...CENTER, readingOrder: "rtl" };
+  });
   for (let r = HEADER_ROW; r <= end; r += 1) ws.getRow(r).height = 19;
 
   const sign = end + 2;
@@ -151,7 +166,21 @@ export async function loadLogo() {
   });
 }
 
+/** محتوى ملف xlsx كاملًا. الرسوم تُضاف بعد ExcelJS لأنها لا تكتبها. */
+export async function officialWorkbookFile(sheets, logo) {
+  const data = await buildOfficialWorkbook(sheets, logo).xlsx.writeBuffer();
+  return sheets.reduce((file, { charts, columns }, i) => {
+    if (!charts?.length) return file;
+    const placed = charts.map((chart, n) => ({
+      ...chart,
+      from: { col: 0, row: chartRow(n) },
+      to: { col: columns.length, row: chartRow(n) + CHART_ROWS },
+    }));
+    return addCharts(file, i + 1, placed);
+  }, data);
+}
+
 export async function exportOfficialExcel(filename, sheets) {
-  const wb = buildOfficialWorkbook(sheets, await loadLogo());
-  downloadBlob(`${filename}.xlsx`, new Blob([await wb.xlsx.writeBuffer()], { type: XLSX_TYPE }));
+  const file = await officialWorkbookFile(sheets, await loadLogo());
+  downloadBlob(`${filename}.xlsx`, new Blob([file], { type: XLSX_TYPE }));
 }

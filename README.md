@@ -49,4 +49,5 @@ npm run dev
 - `src/features/schedule/scheduleEngine.js` — دورة الدوام الثلاثية.
 - `src/lib/exporters.js` — تصدير PDF.
 - `src/lib/officialWorkbook.js` — ملفات Excel المنسّقة بشكل الورقة الرسمية.
+- `src/lib/xlsxCharts.js` — إضافة الرسوم البيانية إلى ملف Excel.
 - `src/lib/xlsxPatch.js` — تعديل خلايا ملف Excel موجود دون المساس بتنسيقه.
