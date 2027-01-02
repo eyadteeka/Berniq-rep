@@ -1,0 +1,23 @@
+/* مشترك بين إدارة الموظفين (b-emp) وإدارة المكاتب (b-off) */
+:is(.b-emp__section, .b-off__section) + :is(.b-emp__section, .b-off__section) {
+  margin-top: var(--sp-5); padding-top: var(--sp-5);
+  border-top: 1px solid var(--line);
+}
+:is(.b-emp__title, .b-off__title) { margin-bottom: var(--sp-3); font-size: var(--fs-base); }
+
+:is(.b-emp__item, .b-off__item) { padding: var(--sp-2) 0; }
+:is(.b-emp__item, .b-off__item) + :is(.b-emp__item, .b-off__item) { border-top: 1px solid var(--line); }
+
+:is(.b-emp__display, .b-off__display) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3); }
+:is(.b-emp__name, .b-off__name) { flex: 1 1 180px; font-weight: 500; overflow-wrap: anywhere; }
+:is(.b-emp__actions, .b-off__actions) { display: flex; gap: var(--sp-1); }
+
+:is(.b-emp__edit, .b-off__edit) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+:is(.b-emp__input, .b-off__input) {
+  flex: 1 1 200px; min-width: 0; min-height: 42px;
+  padding: 8px 14px;
+  border: 1px solid var(--brand);
+  border-radius: var(--r-md);
+}
+:is(.b-emp__input, .b-off__input):focus { outline: none; box-shadow: inset 0 0 0 1px var(--brand); }
+.b-off__error { flex-basis: 100%; font-size: var(--fs-xs); font-weight: 600; color: var(--danger); }

@@ -1,9 +1,5 @@
 .b-chart {
   margin: 0;
-  padding: var(--sp-4);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--surface);
   min-width: 0;
 }
 
@@ -11,9 +7,7 @@
 .b-chart .is-before { background: var(--chart-before); }
 
 .b-chart__title {
-  font-family: var(--font-display);
-  font-weight: 700;
-  color: var(--ink-800);
+  font-weight: 600;
   margin-bottom: var(--sp-4);
 }
 
@@ -22,8 +16,8 @@
 
 .b-chart__axis {
   position: relative;
-  flex: none; width: 46px; height: var(--plot);
-  font-size: 10px; color: var(--text-muted);
+  flex: none; width: 52px; height: var(--plot);
+  font-size: 12px; color: var(--text-muted);
 }
 .b-chart__axis span { position: absolute; inset-inline-end: 0; transform: translateY(-50%); }
 
@@ -34,7 +28,7 @@
   position: relative;
   display: flex;
   min-width: 620px;
-  height: calc(var(--plot) + 22px);
+  height: calc(var(--plot) + 28px);
 }
 
 .b-chart__grid {
@@ -52,17 +46,17 @@
   background: transparent;
   cursor: pointer;
 }
-.b-chart__col:hover { background: rgba(77, 20, 64, .05); }
-.b-chart__col.is-picked { background: rgba(77, 20, 64, .09); }
-.b-chart__col:focus-visible { outline: 2px solid var(--magenta-600); outline-offset: -2px; }
+.b-chart__col:hover { background: var(--surface-sunk); }
+.b-chart__col.is-picked { background: var(--brand-soft); }
+.b-chart__col:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 
 .b-chart__pair { display: flex; justify-content: center; gap: 2px; height: var(--plot); width: 100%; padding-inline: 2px; }
 .b-chart__bar { position: relative; flex: 0 1 10px; }
 .b-chart__fill { position: absolute; inset-inline: 0; min-height: 2px; border-radius: 3px 3px 0 0; }
 .b-chart__fill.is-negative { border-radius: 0 0 3px 3px; }
 
-.b-chart__tick { margin-top: 5px; font-size: 10px; color: var(--text-muted); }
-.b-chart__col.is-picked .b-chart__tick { color: var(--ink-900); font-weight: 700; }
+.b-chart__tick { margin-top: 5px; font-size: 12px; color: var(--text-muted); }
+.b-chart__col.is-picked .b-chart__tick { color: var(--text); font-weight: 700; }
 
 /* ---------- أشرطة الموظفين ---------- */
 .b-chart__rows { display: grid; gap: var(--sp-4); }
@@ -70,9 +64,9 @@
 .b-chart__name { font-weight: 700; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .b-chart__lines { display: grid; gap: 2px; }
 /* العمود الثاني محجوز للقيمة، فلا تخرج عن البطاقة عند أطول شريط. */
-.b-chart__line { display: grid; grid-template-columns: minmax(0, 1fr) 92px; align-items: center; gap: var(--sp-2); }
+.b-chart__line { display: grid; grid-template-columns: minmax(0, 1fr) 96px; align-items: center; gap: var(--sp-2); }
 .b-chart__line i { height: 14px; border-start-end-radius: 4px; border-end-end-radius: 4px; }
-.b-chart__line b { font-size: var(--fs-xs); font-weight: 500; }
+.b-chart__line b { font-size: var(--fs-sm); font-weight: 500; }
 
 /* ---------- الكعكة ---------- */
 .b-chart__share { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-6); }
@@ -86,7 +80,7 @@
 .b-chart__center { text-anchor: middle; font-size: 9px; fill: var(--text-muted); font-family: var(--font-body); }
 .b-chart__centerValue {
   text-anchor: middle; font-size: 12px; font-weight: 700;
-  fill: var(--ink-900); font-family: var(--font-data);
+  fill: var(--text);
 }
 .b-chart__slices { flex: 1 1 280px; max-width: 460px; list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); }
 .b-chart__slices li {

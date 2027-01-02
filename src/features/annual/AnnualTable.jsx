@@ -113,7 +113,7 @@ export default function AnnualTable({ table, waiting, onEdit, onRename, onRemove
               <td>
                 <button
                   type="button"
-                  className="b-ledger__remove"
+                  className="b-iconBtn"
                   onClick={() => onRemove(r)}
                   aria-label={`حذف صف ${r.name}`}
                 >

@@ -131,7 +131,7 @@ export default function SchedulePage() {
     );
 
   const scheduleContent = (
-    <div className="b-sched__tabs-content">
+    <>
       <Card>
         <CardHead
           step="1"
@@ -264,13 +264,12 @@ export default function SchedulePage() {
           />
         </Card>
       )}
-    </div>
+    </>
   );
 
   return (
     <>
       <PageHeader
-        code={tool.code}
         title={tool.name}
         description="الدورة ثلاثية: صباحي ← مسائي ← راحة. حدّد اليوم الأول فقط، والباقي يُحسب."
       />

@@ -4,7 +4,7 @@ import { Field, FieldRow } from "../../components/ui/Field";
 import Button from "../../components/ui/Button";
 import Alert from "../../components/ui/Alert";
 import { IconPlus, IconTrash, IconCheck } from "../../components/ui/Icons";
-import "./OfficeManager.css";
+import "./NameManager.css";
 
 const clean = (name) => name.trim().replace(/\s+/g, " ");
 

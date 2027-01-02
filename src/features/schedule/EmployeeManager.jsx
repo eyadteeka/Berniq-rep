@@ -4,7 +4,7 @@ import { Field, FieldRow } from "../../components/ui/Field";
 import Button from "../../components/ui/Button";
 import Alert from "../../components/ui/Alert";
 import { IconPlus, IconTrash, IconCheck } from "../../components/ui/Icons";
-import "./EmployeeManager.css";
+import "./NameManager.css";
 
 export default function EmployeeManager({ employees, onAdd, onUpdate, onRemove }) {
   const [newName, setNewName] = useState("");

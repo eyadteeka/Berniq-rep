@@ -166,7 +166,6 @@ export default function AnnualPage() {
   return (
     <>
       <PageHeader
-        code={tool.code}
         title={tool.name}
         description="مبيعات كل موظف في كل شهر ونسبته من المجموع. تُجمع تلقائيًا من كل تقرير ترفعه هنا أو في «إقفال الشهر» أو «التقرير الأسبوعي»."
       />

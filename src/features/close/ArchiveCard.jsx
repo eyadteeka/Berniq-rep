@@ -45,7 +45,7 @@ export default function ArchiveCard({ archive, agency, ledger, onSave }) {
             remove: (
               <button
                 type="button"
-                className="b-close__remove"
+                className="b-iconBtn"
                 onClick={() => remove(m)}
                 aria-label={`حذف إقفال ${m.label}`}
               >

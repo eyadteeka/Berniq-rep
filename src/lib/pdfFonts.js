@@ -1,5 +1,5 @@
 /** خطوط عربية مطلوبة لتصدير PDF — يجب تحميلها قبل html2canvas */
-export const PDF_ARABIC_FAMILIES = ["Tajawal", "Noto Sans Arabic", "Zain"];
+export const PDF_ARABIC_FAMILIES = ["Tajawal", "Noto Sans Arabic"];
 
 const PDF_FONT_WEIGHTS = [400, 500, 700, 800];
 

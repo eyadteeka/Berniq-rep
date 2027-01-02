@@ -1,6 +1,6 @@
 import Button from "../components/ui/Button";
-import PassCard from "../components/ui/PassCard";
-import { IconCheck } from "../components/ui/Icons";
+import ToolRow from "../components/ui/ToolRow";
+import { IconCheck, IconNext } from "../components/ui/Icons";
 import { BRANCHES } from "../data/branches";
 import { TOOLS } from "../data/tools";
 import { useStored } from "../lib/storage";
@@ -32,10 +32,7 @@ export default function HomePage({ branches, onOpen }) {
 
   return (
     <>
-      <header className="b-homeHead">
-        <span className="b-homeHead__eyebrow">مركز مبيعات مصراتة · مطار مصراتة</span>
-        <h1 className="b-homeHead__title">في أي مكتب تعمل الآن؟</h1>
-      </header>
+      <h1 className="b-homeTitle">في أي مكتب تعمل الآن؟</h1>
 
       <div className="b-split" role="group" aria-label="اختيار المكتب">
         {BRANCHES.map(({ id, name, photo }) => {
@@ -45,8 +42,8 @@ export default function HomePage({ branches, onOpen }) {
             <section key={id} className={`b-office b-office--${id} ${state}`}>
               <img className="b-office__photo" src={photo} alt="" />
               <button className="b-office__btn" aria-pressed={chosen} onClick={() => choose(id)}>
-                {chosen && <IconCheck size={20} />}
                 {name}
+                {chosen ? <IconCheck size={22} /> : <IconNext size={22} />}
               </button>
             </section>
           );
@@ -74,9 +71,9 @@ export default function HomePage({ branches, onOpen }) {
       )}
 
       {ready && (
-        <div className="b-passes">
+        <div className="b-tools">
           {TOOLS.map((tool) => (
-            <PassCard key={tool.id} tool={tool} onOpen={onOpen} />
+            <ToolRow key={tool.id} tool={tool} onOpen={onOpen} />
           ))}
         </div>
       )}

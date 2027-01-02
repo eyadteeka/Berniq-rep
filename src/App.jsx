@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import TopRail from "./components/layout/TopRail";
+import AppNav from "./components/layout/AppNav";
 import HomePage from "./features/HomePage";
 import { useBranch } from "./data/branches";
 import ClosePage from "./features/close/ClosePage";
@@ -66,37 +66,39 @@ export default function App() {
 
   return (
     <div className="b-app">
-      <TopRail view={view} branch={branch} onNavigate={navigate} offline={offline} />
+      <AppNav view={view} branch={branch} onNavigate={navigate} offline={offline} />
 
-      {view === "home" && (
-        <main className="b-main">
-          <HomePage branches={branches} onOpen={navigate} />
-        </main>
-      )}
-      {opened.map(({ key, id, scope: pageScope }) => {
-        const Page = VIEWS[id];
-        return (
-          <main className="b-main" key={`${key}-${restores[pageScope] ?? 0}`} hidden={key !== current}>
-            <StoreScope value={pageScope}>
-              <Page />
-            </StoreScope>
+      <div className="b-body">
+        {view === "home" && (
+          <main className="b-main">
+            <HomePage branches={branches} onOpen={navigate} />
           </main>
-        );
-      })}
+        )}
+        {opened.map(({ key, id, scope: pageScope }) => {
+          const Page = VIEWS[id];
+          return (
+            <main className="b-main" key={`${key}-${restores[pageScope] ?? 0}`} hidden={key !== current}>
+              <StoreScope value={pageScope}>
+                <Page />
+              </StoreScope>
+            </main>
+          );
+        })}
 
-      {view !== "home" && (
-        <StoreScope value={scope}>
-          <BackupCard
-            key={branch.id}
-            branch={branch}
-            onRestored={() => setRestores((all) => ({ ...all, [scope]: (all[scope] ?? 0) + 1 }))}
-          />
-        </StoreScope>
-      )}
+        {view !== "home" && (
+          <StoreScope value={scope}>
+            <BackupCard
+              key={branch.id}
+              branch={branch}
+              onRestored={() => setRestores((all) => ({ ...all, [scope]: (all[scope] ?? 0) + 1 }))}
+            />
+          </StoreScope>
+        )}
 
-      <footer className="b-foot no-print">
-        كل المعالجة تتم داخل المتصفح — لا يُرفع أي ملف إلى أي خادم.
-      </footer>
+        <footer className="b-foot no-print">
+          كل المعالجة تتم داخل المتصفح — لا يُرفع أي ملف إلى أي خادم.
+        </footer>
+      </div>
     </div>
   );
 }

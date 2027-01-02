@@ -38,6 +38,8 @@ npm run dev
 - `src/features/close/closeEngine.js` — فحص الشهر والأرشيف والمقارنة وتفاصيل الأيام والموظفين.
 - `src/features/close/MonthDetails.jsx` — بطاقة مبيعات الشهر: حسب اليوم أو الموظف.
 - `src/features/sales/` — ورقة المبيعات وبطاقة المطابقة بالشامل.
+- `src/styles/tokens.css` — الألوان والخطوط والمقاسات، ومنها يأخذ كل مكوّن.
+- `src/components/layout/AppNav.jsx` — التنقّل: عمود على الحاسوب وشريط سفلي على الهاتف.
 - `src/components/ui/OfficialSheet.jsx` — ورقة A4 المسلَّمة للإدارة.
 - `src/features/annual/ledger.js` — السجل السنوي: الجمع من التقارير وكشف التضارب.
 - `src/features/annual/agencyStore.js` — أرقام الشامل المحفوظة وحالة مطابقة كل شهر.
